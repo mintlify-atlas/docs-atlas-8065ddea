@@ -1,0 +1,301 @@
+---
+title: "Architecture"
+description: "Understanding gopsutil's cross-platform architecture and design principles"
+---
+
+## Overview
+
+gopsutil is designed as a pure Go port of Python's psutil library, providing system and process information across multiple operating systems without using cgo. This architecture ensures portability, ease of deployment, and consistent behavior across platforms.
+
+## Core Design Principles
+
+<CardGroup cols={2}>
+  <Card title="Pure Go Implementation" icon="code">
+    All functionality is implemented without cgo by porting C structs to Go structs, ensuring easy cross-compilation and deployment.
+  </Card>
+  <Card title="Cross-Platform Support" icon="globe">
+    Supports Linux, Windows, macOS, FreeBSD, OpenBSD, Solaris, and AIX with consistent APIs across platforms.
+  </Card>
+  <Card title="Context-Aware" icon="sitemap">
+    All functions support Go's context.Context for cancellation, timeouts, and passing configuration.
+  </Card>
+  <Card title="Minimal Dependencies" icon="cubes">
+    Uses only Go standard library and platform-specific syscalls to minimize external dependencies.
+  </Card>
+</CardGroup>
+
+## Package Structure
+
+gopsutil is organized into focused packages, each handling a specific aspect of system information:
+
+<AccordionGroup>
+  <Accordion title="cpu - CPU Information">
+    Provides CPU times, counts, percentages, and detailed CPU information including vendor, model, and features.
+
+    ```go
+    import "github.com/shirou/gopsutil/v4/cpu"
+
+    // Get CPU times
+    times, _ := cpu.Times(false)
+
+    // Get CPU info
+    info, _ := cpu.Info()
+    ```
+  </Accordion>
+
+  <Accordion title="mem - Memory Information">
+    Retrieves virtual and swap memory statistics including total, available, used, and percentages.
+
+    ```go
+    import "github.com/shirou/gopsutil/v4/mem"
+
+    // Get virtual memory stats
+    v, _ := mem.VirtualMemory()
+    fmt.Printf("Used: %.2f%%\n", v.UsedPercent)
+    ```
+  </Accordion>
+
+  <Accordion title="disk - Disk Information">
+    Handles disk partitions, usage, and I/O counters for storage devices.
+
+    ```go
+    import "github.com/shirou/gopsutil/v4/disk"
+
+    // Get disk usage
+    usage, _ := disk.Usage("/")
+
+    // Get I/O counters
+    ioCounters, _ := disk.IOCounters()
+    ```
+  </Accordion>
+
+  <Accordion title="host - Host Information">
+    Provides system-level information including hostname, uptime, boot time, platform, and virtualization details.
+
+    ```go
+    import "github.com/shirou/gopsutil/v4/host"
+
+    // Get host info
+    info, _ := host.Info()
+    fmt.Printf("Platform: %s\n", info.Platform)
+    ```
+  </Accordion>
+
+  <Accordion title="process - Process Management">
+    Offers comprehensive process information and control including CPU, memory, I/O, and process lifecycle.
+
+    ```go
+    import "github.com/shirou/gopsutil/v4/process"
+
+    // Create process instance
+    p, _ := process.NewProcess(pid)
+
+    // Get process info
+    name, _ := p.Name()
+    cpuPercent, _ := p.CPUPercent()
+    ```
+  </Accordion>
+
+  <Accordion title="net - Network Information">
+    Retrieves network interface statistics, connections, and protocol information.
+
+    ```go
+    import "github.com/shirou/gopsutil/v4/net"
+
+    // Get network I/O counters
+    counters, _ := net.IOCounters(true)
+
+    // Get connections
+    conns, _ := net.Connections("tcp")
+    ```
+  </Accordion>
+
+  <Accordion title="load - System Load">
+    Provides system load averages (1, 5, and 15 minutes) on supported platforms.
+
+    ```go
+    import "github.com/shirou/gopsutil/v4/load"
+
+    // Get load averages
+    avg, _ := load.Avg()
+    fmt.Printf("Load: %.2f %.2f %.2f\n", avg.Load1, avg.Load5, avg.Load15)
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Platform-Specific Implementations
+
+<Steps>
+  <Step title="Cross-Platform Abstraction">
+    Each package defines common interfaces and types that work across all platforms.
+
+    ```go
+    // Common type definition in host/host.go
+    type InfoStat struct {
+        Hostname             string
+        Uptime               uint64
+        BootTime             uint64
+        OS                   string
+        Platform             string
+        PlatformFamily       string
+        PlatformVersion      string
+        // ...
+    }
+    ```
+  </Step>
+
+  <Step title="Platform-Specific Files">
+    Implementation details are handled in platform-specific files using build tags.
+
+    ```go
+    // host_linux.go
+    //go:build linux
+
+    func BootTimeWithContext(ctx context.Context) (uint64, error) {
+        return common.BootTimeWithContext(ctx, enableBootTimeCache)
+    }
+    ```
+  </Step>
+
+  <Step title="Common Utilities">
+    The `internal/common` package provides shared utilities for file reading, path handling, and environment variables.
+
+    ```go
+    // Common utility functions
+    func HostProc(combineWith ...string) string {
+        return GetEnv("HOST_PROC", "/proc", combineWith...)
+    }
+    ```
+  </Step>
+</Steps>
+
+## Platform-Specific Extensions (Ex Structs)
+
+<Note>
+Starting from v4.24.5, gopsutil provides `Ex` structs for accessing platform-specific information that isn't available across all operating systems.
+</Note>
+
+Different platforms expose unique system information. The `Ex` structures allow you to access this data:
+
+<CodeGroup>
+```go Linux Example
+import "github.com/shirou/gopsutil/v4/mem"
+
+ex := mem.NewExLinux()
+v, err := ex.VirtualMemory()
+if err != nil {
+    panic(err)
+}
+
+// Access Linux-specific fields
+fmt.Println(v.Buffers)
+fmt.Println(v.Cached)
+```
+
+```go Windows Example
+import "github.com/shirou/gopsutil/v4/mem"
+
+ex := mem.NewExWindows()
+v, err := ex.VirtualMemory()
+if err != nil {
+    panic(err)
+}
+
+// Access Windows-specific fields
+fmt.Println(v.VirtualAvail)
+fmt.Println(v.VirtualTotal)
+```
+</CodeGroup>
+
+<Info>
+The `Ex` pattern makes it explicit that you're using platform-specific functionality, helping you write more maintainable code when cross-platform compatibility isn't required.
+</Info>
+
+## Data Flow Architecture
+
+The typical data flow in gopsutil follows this pattern:
+
+```mermaid
+graph LR
+    A[User Code] --> B[Package API]
+    B --> C[WithContext Function]
+    C --> D[Platform-Specific Implementation]
+    D --> E[System Calls / File Reading]
+    E --> F[Data Parsing]
+    F --> G[Struct Population]
+    G --> H[Return to User]
+```
+
+<Steps>
+  <Step title="API Call">
+    User calls a function like `mem.VirtualMemory()` or `cpu.Info()`
+  </Step>
+
+  <Step title="Context Wrapper">
+    The function typically wraps a `WithContext` variant, passing `context.Background()`
+  </Step>
+
+  <Step title="Platform Dispatch">
+    Build tags route to the appropriate platform-specific implementation
+  </Step>
+
+  <Step title="System Access">
+    Implementation reads from `/proc`, `/sys`, or makes syscalls based on platform
+  </Step>
+
+  <Step title="Data Return">
+    Parsed data is returned as strongly-typed Go structs
+  </Step>
+</Steps>
+
+## Error Handling
+
+gopsutil uses standard Go error handling patterns:
+
+```go
+v, err := mem.VirtualMemory()
+if err != nil {
+    // Handle error
+    log.Printf("Failed to get memory info: %v", err)
+    return
+}
+
+// Use v
+fmt.Printf("Total: %v, Used: %.2f%%\n", v.Total, v.UsedPercent)
+```
+
+<Warning>
+Some operations may return `ErrNotImplementedError` on platforms where the functionality isn't supported. Always check for this error if you need cross-platform compatibility.
+</Warning>
+
+## Struct Serialization
+
+All major structs in gopsutil implement `String()` methods that return JSON representations:
+
+```go
+v, _ := mem.VirtualMemory()
+
+// Automatic JSON serialization
+fmt.Println(v)
+// Output: {"total":16777216000,"available":8388608000,...}
+
+// Manual JSON encoding
+jsonData, _ := json.Marshal(v)
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Context Usage" icon="sitemap" href="/concepts/context-usage">
+    Learn how to use context for configuration and control
+  </Card>
+  <Card title="Environment Variables" icon="gear" href="/concepts/environment-variables">
+    Configure system paths for containerized environments
+  </Card>
+  <Card title="Caching" icon="database" href="/concepts/caching">
+    Understand caching strategies for performance
+  </Card>
+  <Card title="API Reference" icon="book" href="/api-reference/cpu">
+    Explore detailed API documentation
+  </Card>
+</CardGroup>

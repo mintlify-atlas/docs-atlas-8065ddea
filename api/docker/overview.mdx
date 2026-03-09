@@ -1,0 +1,104 @@
+---
+title: 'Docker Package Overview'
+description: 'Linux-only package for monitoring Docker containers using cgroups'
+icon: 'docker'
+---
+
+<Note>
+  The Docker package is **Linux-only** and requires access to cgroup filesystem and Docker daemon.
+</Note>
+
+## Introduction
+
+The `docker` package provides functionality to monitor Docker containers on Linux systems through cgroup interfaces. It allows you to retrieve container information, CPU statistics, and memory usage directly from the cgroup filesystem.
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Container Information" icon="box">
+    List all Docker containers with their status, image, and runtime information
+  </Card>
+  <Card title="CPU Statistics" icon="microchip">
+    Monitor CPU usage, user time, and system time for containers via cgroups
+  </Card>
+  <Card title="Memory Statistics" icon="memory">
+    Track detailed memory metrics including RSS, cache, and page faults
+  </Card>
+  <Card title="Cgroup Support" icon="layer-group">
+    Works with both Docker and systemd.slice cgroup hierarchies
+  </Card>
+</CardGroup>
+
+## Installation
+
+```bash
+go get github.com/shirou/gopsutil/v4/docker
+```
+
+## Basic Usage
+
+```go
+import "github.com/shirou/gopsutil/v4/docker"
+
+// Get list of all Docker containers
+containers, err := docker.GetDockerStat()
+if err != nil {
+    log.Fatal(err)
+}
+
+for _, container := range containers {
+    fmt.Printf("Container: %s (%s)\n", container.Name, container.ContainerID)
+    fmt.Printf("Image: %s\n", container.Image)
+    fmt.Printf("Status: %s\n", container.Status)
+    fmt.Printf("Running: %v\n", container.Running)
+}
+```
+
+## Error Types
+
+The package defines specific error types for common failure scenarios:
+
+### ErrDockerNotAvailable
+
+Returned when the Docker daemon is not installed or not accessible.
+
+```go
+containers, err := docker.GetDockerStat()
+if errors.Is(err, docker.ErrDockerNotAvailable) {
+    log.Println("Docker is not available on this system")
+}
+```
+
+### ErrCgroupNotAvailable
+
+Returned when the cgroup filesystem is not available or accessible.
+
+## Requirements
+
+<Warning>
+  **Platform:** Linux only (uses `//go:build linux` build tag)
+  
+  **Permissions:** Requires access to:
+  - Docker daemon (for container listing)
+  - `/sys/fs/cgroup/` filesystem (for statistics)
+</Warning>
+
+## Architecture
+
+The package reads data from two primary sources:
+
+1. **Docker CLI** - Uses `docker ps` command to retrieve container metadata
+2. **Cgroup Filesystem** - Reads `/sys/fs/cgroup/` for performance metrics
+
+This hybrid approach allows monitoring without requiring the Docker API, making it lightweight and efficient.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Container Operations" icon="box" href="/api/docker/containers">
+    Learn how to list and query Docker containers
+  </Card>
+  <Card title="Statistics" icon="chart-line" href="/api/docker/stats">
+    Monitor CPU and memory usage via cgroups
+  </Card>
+</CardGroup>

@@ -1,0 +1,402 @@
+---
+title: 'Sensors Package'
+description: 'Hardware sensor monitoring and temperature readings'
+---
+
+The `sensors` package provides access to hardware sensor data, primarily temperature sensors. This allows monitoring of system thermal characteristics for performance tuning and thermal management.
+
+## Key Features
+
+<CardGroup cols={1}>
+  <Card title="Temperature Monitoring" icon="temperature-half" href="/api/sensors/temperatures">
+    Read temperature data from CPU, GPU, and other hardware sensors
+  </Card>
+</CardGroup>
+
+## Main Functions
+
+### SensorsTemperatures
+
+Retrieves temperature readings from all available hardware sensors.
+
+```go
+func SensorsTemperatures() ([]TemperatureStat, error)
+func TemperaturesWithContext(ctx context.Context) ([]TemperatureStat, error)
+```
+
+**Returns:** Slice of `TemperatureStat` containing temperature sensor data
+
+## Data Structures
+
+### TemperatureStat
+
+Contains temperature data from a single sensor.
+
+```go
+type TemperatureStat struct {
+    SensorKey   string  // Sensor identifier/name
+    Temperature float64 // Current temperature in Celsius
+    High        float64 // High threshold temperature
+    Critical    float64 // Critical threshold temperature
+}
+```
+
+<ResponseField name="SensorKey" type="string">
+  Unique identifier for the sensor. Examples:
+  - `"coretemp_core_0"` - CPU core temperature
+  - `"acpitz"` - ACPI thermal zone
+  - `"nvme_composite"` - NVMe drive temperature
+</ResponseField>
+
+<ResponseField name="Temperature" type="float64">
+  Current temperature reading in degrees Celsius.
+</ResponseField>
+
+<ResponseField name="High" type="float64">
+  High temperature threshold in degrees Celsius. When exceeded, the system may throttle or warn. Returns 0 if not available.
+</ResponseField>
+
+<ResponseField name="Critical" type="float64">
+  Critical temperature threshold in degrees Celsius. When exceeded, the system may shut down to prevent damage. Returns 0 if not available.
+</ResponseField>
+
+## Platform Support
+
+Temperature sensor support varies significantly by platform:
+
+<CardGroup cols={2}>
+  <Card title="Linux" icon="linux" color="#00cc00">
+    Full support via hwmon and thermal_zone interfaces
+  </Card>
+  
+  <Card title="macOS" icon="apple" color="#ffaa00">
+    Limited support, platform-specific
+  </Card>
+  
+  <Card title="Windows" icon="windows" color="#0078d4">
+    Limited support, may require additional drivers
+  </Card>
+  
+  <Card title="FreeBSD/OpenBSD" icon="freebsd" color="#cc0000">
+    Platform-specific implementation
+  </Card>
+</CardGroup>
+
+## Usage Examples
+
+### Basic Temperature Reading
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/sensors"
+)
+
+func main() {
+    temps, err := sensors.SensorsTemperatures()
+    if err != nil {
+        panic(err)
+    }
+    
+    if len(temps) == 0 {
+        fmt.Println("No temperature sensors found")
+        return
+    }
+    
+    fmt.Println("Temperature Sensors:")
+    for _, temp := range temps {
+        fmt.Printf("  %s: %.1f°C\n", temp.SensorKey, temp.Temperature)
+    }
+}
+```
+
+### Monitor with Thresholds
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/sensors"
+)
+
+func main() {
+    temps, err := sensors.SensorsTemperatures()
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Println("Sensor Status:")
+    fmt.Println("--------------------------------------------------")
+    
+    for _, temp := range temps {
+        fmt.Printf("%s: %.1f°C", temp.SensorKey, temp.Temperature)
+        
+        if temp.Critical > 0 && temp.Temperature >= temp.Critical {
+            fmt.Print(" [CRITICAL]")
+        } else if temp.High > 0 && temp.Temperature >= temp.High {
+            fmt.Print(" [HIGH]")
+        } else {
+            fmt.Print(" [OK]")
+        }
+        
+        if temp.High > 0 {
+            fmt.Printf(" (High: %.1f°C)", temp.High)
+        }
+        if temp.Critical > 0 {
+            fmt.Printf(" (Critical: %.1f°C)", temp.Critical)
+        }
+        fmt.Println()
+    }
+}
+```
+
+### Find Hottest Component
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/sensors"
+)
+
+func main() {
+    temps, err := sensors.SensorsTemperatures()
+    if err != nil {
+        panic(err)
+    }
+    
+    if len(temps) == 0 {
+        fmt.Println("No sensors found")
+        return
+    }
+    
+    // Find hottest sensor
+    hottest := temps[0]
+    for _, temp := range temps[1:] {
+        if temp.Temperature > hottest.Temperature {
+            hottest = temp
+        }
+    }
+    
+    fmt.Printf("Hottest component: %s at %.1f°C\n", 
+        hottest.SensorKey, hottest.Temperature)
+}
+```
+
+### Continuous Monitoring
+
+```go
+package main
+
+import (
+    "fmt"
+    "time"
+    "github.com/shirou/gopsutil/v4/sensors"
+)
+
+func main() {
+    fmt.Println("Temperature Monitor (Ctrl+C to exit)")
+    
+    ticker := time.NewTicker(2 * time.Second)
+    defer ticker.Stop()
+    
+    for range ticker.C {
+        temps, err := sensors.SensorsTemperatures()
+        if err != nil {
+            fmt.Println("Error:", err)
+            continue
+        }
+        
+        fmt.Printf("\n[%s]\n", time.Now().Format("15:04:05"))
+        
+        for _, temp := range temps {
+            status := "OK"
+            if temp.Critical > 0 && temp.Temperature >= temp.Critical {
+                status = "CRIT"
+            } else if temp.High > 0 && temp.Temperature >= temp.High {
+                status = "HIGH"
+            }
+            
+            fmt.Printf("  %-30s %.1f°C [%s]\n", 
+                temp.SensorKey, temp.Temperature, status)
+        }
+    }
+}
+```
+
+### Filter CPU Temperatures
+
+```go
+package main
+
+import (
+    "fmt"
+    "strings"
+    "github.com/shirou/gopsutil/v4/sensors"
+)
+
+func main() {
+    temps, err := sensors.SensorsTemperatures()
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Println("CPU Temperatures:")
+    
+    cpuTemps := make([]sensors.TemperatureStat, 0)
+    for _, temp := range temps {
+        // Filter for CPU-related sensors
+        if strings.Contains(strings.ToLower(temp.SensorKey), "core") ||
+           strings.Contains(strings.ToLower(temp.SensorKey), "cpu") ||
+           strings.Contains(strings.ToLower(temp.SensorKey), "proc") {
+            cpuTemps = append(cpuTemps, temp)
+        }
+    }
+    
+    if len(cpuTemps) == 0 {
+        fmt.Println("  No CPU temperature sensors found")
+        return
+    }
+    
+    // Calculate average CPU temperature
+    var sum float64
+    for _, temp := range cpuTemps {
+        fmt.Printf("  %s: %.1f°C\n", temp.SensorKey, temp.Temperature)
+        sum += temp.Temperature
+    }
+    
+    avg := sum / float64(len(cpuTemps))
+    fmt.Printf("\nAverage CPU Temperature: %.1f°C\n", avg)
+}
+```
+
+### Using Context
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+    "github.com/shirou/gopsutil/v4/sensors"
+)
+
+func main() {
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+    
+    temps, err := sensors.TemperaturesWithContext(ctx)
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Found %d temperature sensors\n", len(temps))
+    for _, temp := range temps {
+        fmt.Printf("  %s: %.1f°C\n", temp.SensorKey, temp.Temperature)
+    }
+}
+```
+
+## Linux Implementation Details
+
+On Linux, the sensors package reads from two sources:
+
+### hwmon Interface (Primary)
+
+Reads from `/sys/class/hwmon/hwmon*/temp*_input`:
+- Standard hardware monitoring interface
+- Provides temperature in millidegrees Celsius
+- Includes high and critical thresholds when available
+- Sensor labels from `temp*_label` files
+
+### thermal_zone Interface (Fallback)
+
+Reads from `/sys/class/thermal/thermal_zone*/`:
+- Used on systems without hwmon (e.g., Raspberry Pi)
+- Reads from `temp` and `type` files
+- Limited threshold information
+
+## Common Sensor Types
+
+<AccordionGroup>
+  <Accordion title="coretemp">
+    Intel CPU core temperatures. Each CPU core typically has its own sensor.
+  </Accordion>
+  
+  <Accordion title="k10temp / zenpower">
+    AMD CPU temperatures (Ryzen, EPYC).
+  </Accordion>
+  
+  <Accordion title="nvme">
+    NVMe SSD temperatures, including composite and individual sensor readings.
+  </Accordion>
+  
+  <Accordion title="acpitz">
+    ACPI thermal zones, generic motherboard temperature sensors.
+  </Accordion>
+  
+  <Accordion title="iwlwifi">
+    Intel wireless adapter temperature.
+  </Accordion>
+  
+  <Accordion title="nouveau / radeon / amdgpu">
+    GPU temperatures for NVIDIA and AMD graphics cards.
+  </Accordion>
+</AccordionGroup>
+
+## Common Use Cases
+
+- **Thermal Monitoring** - Track system temperatures for cooling optimization
+- **Performance Tuning** - Identify thermal throttling issues
+- **Datacenter Management** - Monitor server thermal characteristics
+- **Overclocking** - Ensure safe temperatures during performance tuning
+- **Alerting** - Trigger warnings when temperatures exceed thresholds
+- **Hardware Diagnostics** - Detect failing cooling systems
+
+## Best Practices
+
+<Info>
+**Check for sensor availability**: Not all systems expose temperature sensors through software interfaces.
+</Info>
+
+<Warning>
+**Handle missing thresholds**: The `High` and `Critical` fields may be 0 if thresholds aren't available.
+</Warning>
+
+<Tip>
+**Platform-specific behavior**: Test on target platforms as sensor availability varies widely.
+</Tip>
+
+## Error Handling
+
+```go
+temps, err := sensors.SensorsTemperatures()
+if err != nil {
+    fmt.Printf("Error reading sensors: %v\n", err)
+    return
+}
+
+if len(temps) == 0 {
+    fmt.Println("No temperature sensors found on this system")
+    return
+}
+```
+
+## Limitations
+
+- **Platform-dependent**: Full functionality primarily on Linux
+- **Requires kernel support**: System must have proper drivers
+- **Permission issues**: May require elevated privileges on some systems
+- **Virtual machines**: Sensors often not available in VMs
+- **Laptop vs Desktop**: Sensor availability varies by hardware
+
+## See Also
+
+- [Temperatures](/api/sensors/temperatures) - Detailed temperature monitoring documentation
+- [CPU Package](/api/cpu/overview) - CPU utilization and statistics
+- [Host Package](/api/host/overview) - System information

@@ -1,0 +1,269 @@
+---
+title: Process Package Overview
+description: Process information and management package
+---
+
+The `process` package provides comprehensive functionality for retrieving information about running processes, monitoring resource usage, and managing process lifecycle.
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Process Discovery" icon="search">
+    List all running processes and create Process instances by PID
+  </Card>
+  <Card title="Resource Monitoring" icon="chart-line">
+    Monitor CPU, memory, I/O, and other resource usage
+  </Card>
+  <Card title="Process Information" icon="circle-info">
+    Retrieve detailed process metadata including name, status, command line, and environment
+  </Card>
+  <Card title="Process Control" icon="sliders">
+    Send signals, suspend, resume, terminate, and kill processes
+  </Card>
+</CardGroup>
+
+## Core Type
+
+### Process Struct
+
+The main struct representing a system process:
+
+```go
+type Process struct {
+    Pid            int32 `json:"pid"`
+    // ... internal fields ...
+}
+```
+
+<Note>
+Most fields are private. Use the Process methods to access process information.
+</Note>
+
+## Process Status Constants
+
+```go
+const (
+    Running = "running"  // Running or runnable
+    Blocked = "blocked"  // Waiting on I/O
+    Idle    = "idle"     // Sleeping for >20 seconds
+    Lock    = "lock"     // Waiting to acquire a lock
+    Sleep   = "sleep"    // Sleeping (interruptible)
+    Stop    = "stop"     // Stopped process
+    Wait    = "wait"     // Idle interrupt thread
+    Zombie  = "zombie"   // Defunct process
+    
+    // Solaris-specific
+    Daemon   = "daemon"
+    Detached = "detached"
+    System   = "system"
+    Orphan   = "orphan"
+)
+```
+
+## Main Functions
+
+<CardGroup cols={2}>
+  <Card title="Pids()" icon="list">
+    Get list of all running process IDs
+  </Card>
+  <Card title="NewProcess()" href="/api/process/process" icon="plus">
+    Create a Process instance for a given PID
+  </Card>
+  <Card title="Processes()" icon="layer-group">
+    Get all running processes as Process instances
+  </Card>
+  <Card title="PidExists()" icon="check">
+    Check if a process with given PID exists
+  </Card>
+</CardGroup>
+
+## Process Methods by Category
+
+### Basic Information
+
+<CardGroup cols={2}>
+  <Card title="Name()" href="/api/process/info" icon="tag">
+    Get process name
+  </Card>
+  <Card title="Cmdline()" href="/api/process/info" icon="terminal">
+    Get command line string
+  </Card>
+  <Card title="Exe()" href="/api/process/info" icon="file">
+    Get executable path
+  </Card>
+  <Card title="Status()" href="/api/process/info" icon="signal">
+    Get process status
+  </Card>
+</CardGroup>
+
+### Resource Usage
+
+<CardGroup cols={2}>
+  <Card title="MemoryInfo()" href="/api/process/memory" icon="memory">
+    Get memory usage statistics
+  </Card>
+  <Card title="CPUPercent()" href="/api/process/cpu" icon="microchip">
+    Get CPU usage percentage
+  </Card>
+  <Card title="IOCounters()" href="/api/process/io" icon="hard-drive">
+    Get I/O statistics
+  </Card>
+  <Card title="NumThreads()" icon="list-tree">
+    Get number of threads
+  </Card>
+</CardGroup>
+
+### Process Relationships
+
+- `Ppid()` - Get parent process ID
+- `Parent()` - Get parent Process instance
+- `Children()` - Get child processes
+
+### User & Security
+
+- `Username()` - Get process owner username
+- `Uids()` - Get user IDs
+- `Gids()` - Get group IDs
+- `Groups()` - Get supplementary group IDs
+
+### Process Control
+
+- `SendSignal(sig)` - Send a Unix signal
+- `Suspend()` - Send SIGSTOP
+- `Resume()` - Send SIGCONT
+- `Terminate()` - Send SIGTERM
+- `Kill()` - Send SIGKILL
+
+## Quick Start
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func main() {
+    // List all process IDs
+    pids, err := process.Pids()
+    if err != nil {
+        panic(err)
+    }
+    fmt.Printf("Running processes: %d\n", len(pids))
+    
+    // Get information about a specific process
+    p, err := process.NewProcess(1234)
+    if err != nil {
+        panic(err)
+    }
+    
+    name, _ := p.Name()
+    cpuPercent, _ := p.CPUPercent()
+    memInfo, _ := p.MemoryInfo()
+    
+    fmt.Printf("Process: %s\n", name)
+    fmt.Printf("CPU: %.2f%%\n", cpuPercent)
+    fmt.Printf("Memory: %d MB\n", memInfo.RSS/1024/1024)
+}
+```
+
+## Error Handling
+
+Common errors:
+
+- `ErrorProcessNotRunning` - Process does not exist
+- `ErrorNotPermitted` - Operation not permitted (insufficient privileges)
+
+```go
+package main
+
+import (
+    "errors"
+    "fmt"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func main() {
+    p, err := process.NewProcess(99999)
+    if errors.Is(err, process.ErrorProcessNotRunning) {
+        fmt.Println("Process does not exist")
+        return
+    }
+    
+    // Check if process is still running
+    running, _ := p.IsRunning()
+    if !running {
+        fmt.Println("Process has terminated")
+    }
+}
+```
+
+## Context Support
+
+All Process methods have context-aware variants with the `WithContext` suffix:
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+defer cancel()
+
+name, err := p.NameWithContext(ctx)
+cpuPercent, err := p.CPUPercentWithContext(ctx)
+memInfo, err := p.MemoryInfoWithContext(ctx)
+```
+
+## Data Structures
+
+### MemoryInfoStat
+
+```go
+type MemoryInfoStat struct {
+    RSS    uint64 `json:"rss"`    // Resident Set Size
+    VMS    uint64 `json:"vms"`    // Virtual Memory Size
+    HWM    uint64 `json:"hwm"`    // High Water Mark
+    Data   uint64 `json:"data"`   // Data segment size
+    Stack  uint64 `json:"stack"`  // Stack size
+    Locked uint64 `json:"locked"` // Locked memory
+    Swap   uint64 `json:"swap"`   // Swapped memory
+}
+```
+
+### IOCountersStat
+
+```go
+type IOCountersStat struct {
+    ReadCount      uint64 `json:"readCount"`
+    WriteCount     uint64 `json:"writeCount"`
+    ReadBytes      uint64 `json:"readBytes"`
+    WriteBytes     uint64 `json:"writeBytes"`
+    DiskReadBytes  uint64 `json:"diskReadBytes"`  // Linux only
+    DiskWriteBytes uint64 `json:"diskWriteBytes"` // Linux only
+}
+```
+
+## Performance Considerations
+
+<Warning>
+Retrieving process information can be expensive on systems with many processes. Use context timeouts and consider caching results when appropriate.
+</Warning>
+
+<Tip>
+For CPU percentage monitoring, call `CPUPercent()` twice with a delay between calls for accurate measurements, or use `Percent()` with an interval.
+</Tip>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Process Creation" href="/api/process/process" icon="plus">
+    Learn about creating Process instances
+  </Card>
+  <Card title="Process Info" href="/api/process/info" icon="circle-info">
+    Get detailed process information
+  </Card>
+  <Card title="Memory Monitoring" href="/api/process/memory" icon="memory">
+    Monitor memory usage
+  </Card>
+  <Card title="CPU Monitoring" href="/api/process/cpu" icon="microchip">
+    Monitor CPU usage
+  </Card>
+</CardGroup>

@@ -1,0 +1,296 @@
+---
+title: 'Info'
+description: 'Get detailed CPU hardware information'
+---
+
+Returns detailed information about the CPU(s) in the system, including vendor, model, frequency, and supported features.
+
+## Function Signatures
+
+```go
+func Info() ([]InfoStat, error)
+```
+
+```go
+func InfoWithContext(ctx context.Context) ([]InfoStat, error)
+```
+
+## Parameters
+
+<ParamField path="ctx" type="context.Context">
+  Context for cancellation and timeout control (WithContext variant only).
+</ParamField>
+
+## Return Value
+
+<ResponseField name="[]InfoStat" type="[]InfoStat">
+  Array of CPU information structures. On Linux, returns one entry per physical thread (including hyperthreading). On other platforms, behavior may vary.
+</ResponseField>
+
+<ResponseField name="error" type="error">
+  Error if CPU information could not be retrieved, `nil` on success.
+</ResponseField>
+
+## InfoStat Structure
+
+```go
+type InfoStat struct {
+    CPU        int32    `json:"cpu"`
+    VendorID   string   `json:"vendorId"`
+    Family     string   `json:"family"`
+    Model      string   `json:"model"`
+    Stepping   int32    `json:"stepping"`
+    PhysicalID string   `json:"physicalId"`
+    CoreID     string   `json:"coreId"`
+    Cores      int32    `json:"cores"`
+    ModelName  string   `json:"modelName"`
+    Mhz        float64  `json:"mhz"`
+    CacheSize  int32    `json:"cacheSize"`
+    Flags      []string `json:"flags"`
+    Microcode  string   `json:"microcode"`
+}
+```
+
+### Fields
+
+<ResponseField name="CPU" type="int32">
+  Logical CPU number (0-indexed).
+</ResponseField>
+
+<ResponseField name="VendorID" type="string">
+  CPU vendor identifier. Common values:
+  - `"GenuineIntel"` - Intel CPUs
+  - `"AuthenticAMD"` - AMD CPUs
+  - `"ARM"` - ARM processors
+</ResponseField>
+
+<ResponseField name="Family" type="string">
+  CPU family identifier.
+</ResponseField>
+
+<ResponseField name="Model" type="string">
+  CPU model identifier.
+</ResponseField>
+
+<ResponseField name="Stepping" type="int32">
+  CPU stepping (revision) number.
+</ResponseField>
+
+<ResponseField name="PhysicalID" type="string">
+  Physical processor socket ID. CPUs in the same socket share this ID.
+</ResponseField>
+
+<ResponseField name="CoreID" type="string">
+  Core ID within the physical processor. Hyperthreaded cores share the same CoreID.
+</ResponseField>
+
+<ResponseField name="Cores" type="int32">
+  Number of cores in this physical processor. On Linux with hyperthreading, this is typically 1 per thread.
+</ResponseField>
+
+<ResponseField name="ModelName" type="string">
+  Human-readable CPU model name, e.g., `"Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz"`.
+</ResponseField>
+
+<ResponseField name="Mhz" type="float64">
+  Current or maximum CPU frequency in MHz. On Linux, reports the maximum frequency from `cpuinfo_max_freq`.
+</ResponseField>
+
+<ResponseField name="CacheSize" type="int32">
+  CPU cache size in KB.
+</ResponseField>
+
+<ResponseField name="Flags" type="[]string">
+  Array of CPU feature flags (e.g., `"sse", "sse2", "avx", "avx2"`).
+</ResponseField>
+
+<ResponseField name="Microcode" type="string">
+  CPU microcode version.
+</ResponseField>
+
+## Examples
+
+### Get Basic CPU Information
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/cpu"
+)
+
+func main() {
+    info, err := cpu.Info()
+    if err != nil {
+        panic(err)
+    }
+    
+    if len(info) > 0 {
+        cpu := info[0]
+        fmt.Printf("CPU: %s\n", cpu.ModelName)
+        fmt.Printf("Vendor: %s\n", cpu.VendorID)
+        fmt.Printf("Cores: %d\n", cpu.Cores)
+        fmt.Printf("Frequency: %.2f MHz\n", cpu.Mhz)
+    }
+}
+```
+
+### List All CPU Cores
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/cpu"
+)
+
+func main() {
+    info, err := cpu.Info()
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Found %d CPU cores:\n", len(info))
+    for i, cpu := range info {
+        fmt.Printf("CPU%d: %s (Physical ID: %s, Core ID: %s)\n",
+            i, cpu.ModelName, cpu.PhysicalID, cpu.CoreID)
+    }
+}
+```
+
+### Check CPU Features
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/cpu"
+)
+
+func hasFeature(flags []string, feature string) bool {
+    for _, f := range flags {
+        if f == feature {
+            return true
+        }
+    }
+    return false
+}
+
+func main() {
+    info, err := cpu.Info()
+    if err != nil {
+        panic(err)
+    }
+    
+    if len(info) > 0 {
+        flags := info[0].Flags
+        fmt.Printf("SSE2 support: %v\n", hasFeature(flags, "sse2"))
+        fmt.Printf("AVX support: %v\n", hasFeature(flags, "avx"))
+        fmt.Printf("AVX2 support: %v\n", hasFeature(flags, "avx2"))
+        fmt.Printf("AES-NI support: %v\n", hasFeature(flags, "aes"))
+    }
+}
+```
+
+### Using Context with Timeout
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+    "github.com/shirou/gopsutil/v4/cpu"
+)
+
+func main() {
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+    
+    info, err := cpu.InfoWithContext(ctx)
+    if err != nil {
+        if ctx.Err() == context.DeadlineExceeded {
+            fmt.Println("Operation timed out")
+        } else {
+            panic(err)
+        }
+        return
+    }
+    
+    fmt.Printf("Retrieved info for %d CPUs\n", len(info))
+}
+```
+
+### Export to JSON
+
+```go
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "github.com/shirou/gopsutil/v4/cpu"
+)
+
+func main() {
+    info, err := cpu.Info()
+    if err != nil {
+        panic(err)
+    }
+    
+    // InfoStat has JSON tags for all fields
+    jsonData, err := json.MarshalIndent(info, "", "  ")
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Println(string(jsonData))
+}
+```
+
+### Count Physical Sockets and Cores
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/cpu"
+)
+
+func main() {
+    info, err := cpu.Info()
+    if err != nil {
+        panic(err)
+    }
+    
+    sockets := make(map[string]bool)
+    cores := make(map[string]bool)
+    
+    for _, cpu := range info {
+        sockets[cpu.PhysicalID] = true
+        cores[cpu.PhysicalID+":"+cpu.CoreID] = true
+    }
+    
+    fmt.Printf("Physical sockets: %d\n", len(sockets))
+    fmt.Printf("Physical cores: %d\n", len(cores))
+    fmt.Printf("Logical processors: %d\n", len(info))
+}
+```
+
+## Notes
+
+- The `Info()` function is a convenience wrapper that calls `InfoWithContext()` with `context.Background()`
+- On Linux, this function returns one `InfoStat` per physical thread (including hyperthreading)
+  - For example, a dual-socket system with 8 cores per socket and hyperthreading will return 32 entries
+  - Each entry will have `Cores: 1` in this case
+- On Windows and macOS, the behavior may differ
+- Not all fields are available on all platforms:
+  - `Microcode` is primarily available on Linux
+  - `Flags` availability varies by platform
+- The `Mhz` field on Linux reports the maximum frequency, not the current frequency
+- Use `Counts()` to get a simple count of logical or physical cores

@@ -1,0 +1,214 @@
+---
+title: Info()
+description: Retrieve comprehensive host system information
+---
+
+The `Info()` function returns detailed information about the host system including hostname, OS, platform, kernel version, virtualization details, and more.
+
+## Function Signature
+
+```go
+func Info() (*InfoStat, error)
+func InfoWithContext(ctx context.Context) (*InfoStat, error)
+```
+
+## Return Value
+
+Returns a pointer to `InfoStat` struct containing:
+
+<ParamField path="Hostname" type="string">
+  System hostname
+</ParamField>
+
+<ParamField path="Uptime" type="uint64">
+  System uptime in seconds
+</ParamField>
+
+<ParamField path="BootTime" type="uint64">
+  System boot time in seconds since Unix epoch
+</ParamField>
+
+<ParamField path="Procs" type="uint64">
+  Number of currently running processes
+</ParamField>
+
+<ParamField path="OS" type="string">
+  Operating system (e.g., "linux", "freebsd", "darwin", "windows")
+</ParamField>
+
+<ParamField path="Platform" type="string">
+  Platform distribution (e.g., "ubuntu", "centos", "debian")
+</ParamField>
+
+<ParamField path="PlatformFamily" type="string">
+  Platform family (e.g., "debian", "rhel", "arch")
+</ParamField>
+
+<ParamField path="PlatformVersion" type="string">
+  Version of the complete operating system
+</ParamField>
+
+<ParamField path="KernelVersion" type="string">
+  Kernel version string
+</ParamField>
+
+<ParamField path="KernelArch" type="string">
+  Native CPU architecture (equivalent to `uname -m`)
+</ParamField>
+
+<ParamField path="VirtualizationSystem" type="string">
+  Virtualization system if running in a VM (e.g., "kvm", "xen", "vmware")
+</ParamField>
+
+<ParamField path="VirtualizationRole" type="string">
+  Either "guest" or "host" indicating virtualization role
+</ParamField>
+
+<ParamField path="HostID" type="string">
+  Unique host identifier (usually UUID)
+</ParamField>
+
+## Usage Examples
+
+### Basic Usage
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/host"
+)
+
+func main() {
+    info, err := host.Info()
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Hostname: %s\n", info.Hostname)
+    fmt.Printf("OS: %s\n", info.OS)
+    fmt.Printf("Platform: %s %s\n", info.Platform, info.PlatformVersion)
+    fmt.Printf("Kernel: %s\n", info.KernelVersion)
+    fmt.Printf("Architecture: %s\n", info.KernelArch)
+    fmt.Printf("Uptime: %d seconds\n", info.Uptime)
+}
+```
+
+### With Context and Timeout
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+    "github.com/shirou/gopsutil/v4/host"
+)
+
+func main() {
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+    
+    info, err := host.InfoWithContext(ctx)
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Host ID: %s\n", info.HostID)
+    fmt.Printf("Running processes: %d\n", info.Procs)
+}
+```
+
+### Checking Virtualization
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/host"
+)
+
+func main() {
+    info, err := host.Info()
+    if err != nil {
+        panic(err)
+    }
+    
+    if info.VirtualizationSystem != "" {
+        fmt.Printf("Running in %s as %s\n", 
+            info.VirtualizationSystem, 
+            info.VirtualizationRole)
+    } else {
+        fmt.Println("Running on bare metal")
+    }
+}
+```
+
+### JSON Output
+
+```go
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "github.com/shirou/gopsutil/v4/host"
+)
+
+func main() {
+    info, err := host.Info()
+    if err != nil {
+        panic(err)
+    }
+    
+    // InfoStat has a String() method that returns JSON
+    fmt.Println(info.String())
+    
+    // Or use json.Marshal for pretty printing
+    data, _ := json.MarshalIndent(info, "", "  ")
+    fmt.Println(string(data))
+}
+```
+
+## Error Handling
+
+The function may return errors when:
+
+- Unable to access system information files (permission issues)
+- Platform-specific system calls fail
+- Context deadline is exceeded (when using `InfoWithContext`)
+
+<Note>
+Some fields may be empty on certain platforms if the information is not available or not implemented for that OS.
+</Note>
+
+## Platform Notes
+
+<Tabs>
+  <Tab title="Linux">
+    Reads from `/proc/sys/kernel`, `/etc/os-release`, and other system files. Requires read access to these locations.
+  </Tab>
+  <Tab title="macOS">
+    Uses `sysctl` system calls and `sw_vers` command output.
+  </Tab>
+  <Tab title="Windows">
+    Uses Windows API calls including WMI queries.
+  </Tab>
+  <Tab title="BSD">
+    Uses `sysctl` system calls for most information.
+  </Tab>
+</Tabs>
+
+## Related Functions
+
+<CardGroup cols={2}>
+  <Card title="BootTime()" href="/api/host/boot-time" icon="clock">
+    Get only the boot time
+  </Card>
+  <Card title="Users()" href="/api/host/users" icon="users">
+    Get logged-in users
+  </Card>
+</CardGroup>

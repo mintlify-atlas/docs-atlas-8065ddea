@@ -1,0 +1,119 @@
+---
+title: "Memory Package Overview"
+description: "Cross-platform memory statistics retrieval for virtual and swap memory"
+---
+
+## Introduction
+
+The `mem` package provides cross-platform access to memory statistics, including virtual (RAM) and swap memory information. It abstracts platform-specific differences and provides a consistent API across Linux, Windows, macOS, and BSD systems.
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Virtual Memory Stats" icon="memory" href="/api/mem/virtual-memory">
+    Get detailed RAM usage statistics including total, available, used memory and platform-specific metrics
+  </Card>
+  <Card title="Swap Memory Stats" icon="arrows-rotate" href="/api/mem/swap-memory">
+    Access swap space information including usage, paging activity, and page fault statistics
+  </Card>
+  <Card title="Platform Extensions" icon="server" href="/api/mem/platform-specific">
+    Linux and Windows specific extended memory information beyond standard metrics
+  </Card>
+  <Card title="Cross-Platform" icon="globe">
+    Consistent API across Linux, Windows, macOS, FreeBSD, OpenBSD, and Solaris
+  </Card>
+</CardGroup>
+
+## Package Import
+
+```go
+import "github.com/shirou/gopsutil/v4/mem"
+```
+
+## Main Functions
+
+### VirtualMemory
+
+Retrieves current virtual memory (RAM) statistics.
+
+```go
+func VirtualMemory() (*VirtualMemoryStat, error)
+func VirtualMemoryWithContext(ctx context.Context) (*VirtualMemoryStat, error)
+```
+
+**Returns:** `*VirtualMemoryStat` containing detailed memory statistics
+
+**Example:**
+```go
+v, err := mem.VirtualMemory()
+if err != nil {
+    log.Fatal(err)
+}
+
+fmt.Printf("Total: %v MB\n", v.Total/1024/1024)
+fmt.Printf("Available: %v MB\n", v.Available/1024/1024)
+fmt.Printf("Used: %v MB\n", v.Used/1024/1024)
+fmt.Printf("Usage: %.2f%%\n", v.UsedPercent)
+```
+
+### SwapMemory
+
+Retrieves current swap memory statistics.
+
+```go
+func SwapMemory() (*SwapMemoryStat, error)
+func SwapMemoryWithContext(ctx context.Context) (*SwapMemoryStat, error)
+```
+
+**Returns:** `*SwapMemoryStat` containing swap usage and paging statistics
+
+**Example:**
+```go
+s, err := mem.SwapMemory()
+if err != nil {
+    log.Fatal(err)
+}
+
+fmt.Printf("Total: %v MB\n", s.Total/1024/1024)
+fmt.Printf("Used: %v MB\n", s.Used/1024/1024)
+fmt.Printf("Usage: %.2f%%\n", s.UsedPercent)
+```
+
+### SwapDevices
+
+Retrieves information about individual swap devices (Linux only).
+
+```go
+func SwapDevices() ([]*SwapDevice, error)
+func SwapDevicesWithContext(ctx context.Context) ([]*SwapDevice, error)
+```
+
+**Returns:** Slice of `*SwapDevice` with name and usage per swap device
+
+## Data Types
+
+- **[VirtualMemoryStat](/api/mem/virtual-memory)** - RAM usage statistics
+- **[SwapMemoryStat](/api/mem/swap-memory)** - Swap space statistics
+- **SwapDevice** - Individual swap device information
+
+## Platform Support
+
+| Platform | VirtualMemory | SwapMemory | SwapDevices | Extended Stats |
+|----------|---------------|------------|-------------|----------------|
+| Linux    | ✓             | ✓          | ✓           | ✓              |
+| Windows  | ✓             | ✓          | ✗           | ✓              |
+| macOS    | ✓             | ✓          | ✗           | ✗              |
+| FreeBSD  | ✓             | ✓          | ✗           | ✗              |
+| OpenBSD  | ✓             | ✓          | ✗           | ✗              |
+| Solaris  | ✓             | ✓          | ✗           | ✗              |
+
+## Related Packages
+
+<CardGroup cols={2}>
+  <Card title="CPU Package" icon="microchip" href="/api/cpu/overview">
+    CPU usage and information statistics
+  </Card>
+  <Card title="Disk Package" icon="hard-drive" href="/api/disk/overview">
+    Disk usage and I/O statistics
+  </Card>
+</CardGroup>

@@ -1,0 +1,591 @@
+---
+title: "Environment Variables"
+description: "Configure system paths for containers and custom environments"
+---
+
+## Overview
+
+gopsutil allows you to override the default locations of system directories using environment variables. This is particularly useful when:
+
+- Running gopsutil inside containers to monitor the host system
+- Testing with mock filesystem fixtures
+- Working with chrooted environments
+- Accessing systems with non-standard directory layouts
+
+<Info>
+Environment variables provide a simpler alternative to context-based configuration when you don't need programmatic control.
+</Info>
+
+## Supported Environment Variables
+
+The following environment variables can be set to override default system paths:
+
+| Variable | Default | Description | Example Use Case |
+|----------|---------|-------------|------------------|
+| `HOST_PROC` | `/proc` | Linux proc filesystem | Container monitoring |
+| `HOST_SYS` | `/sys` | Linux sys filesystem | Hardware information |
+| `HOST_ETC` | `/etc` | Configuration directory | OS detection, release info |
+| `HOST_VAR` | `/var` | Variable data directory | User sessions, logs |
+| `HOST_RUN` | `/run` | Runtime data directory | PID files, sockets |
+| `HOST_DEV` | `/dev` | Device filesystem | Disk devices |
+| `HOST_ROOT` | `/` | Root filesystem | Docker detection |
+| `HOST_PROC_MOUNTINFO` | (empty) | Mount information override | Custom mount tables |
+
+<Warning>
+These environment variables are primarily applicable to Linux systems. Other platforms may ignore them or use them differently.
+</Warning>
+
+## Basic Usage
+
+### Setting Environment Variables
+
+<CodeGroup>
+```bash Shell
+# Set single variable
+export HOST_PROC=/host/proc
+
+# Set multiple variables
+export HOST_PROC=/hostfs/proc
+export HOST_SYS=/hostfs/sys
+export HOST_ETC=/hostfs/etc
+
+# Run your application
+./myapp
+```
+
+```dockerfile Dockerfile
+FROM golang:1.21-alpine
+
+# Set environment variables for container
+ENV HOST_PROC=/host/proc \
+    HOST_SYS=/host/sys \
+    HOST_ETC=/host/etc \
+    HOST_VAR=/host/var \
+    HOST_DEV=/host/dev \
+    HOST_ROOT=/host
+
+COPY . /app
+WORKDIR /app
+RUN go build -o monitor .
+
+CMD ["./monitor"]
+```
+
+```yaml Docker Compose
+version: '3.8'
+services:
+  monitor:
+    image: myapp:latest
+    environment:
+      - HOST_PROC=/host/proc
+      - HOST_SYS=/host/sys
+      - HOST_ETC=/host/etc
+      - HOST_VAR=/host/var
+      - HOST_DEV=/host/dev
+      - HOST_ROOT=/host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /etc:/host/etc:ro
+      - /var:/host/var:ro
+      - /dev:/host/dev:ro
+      - /:/host:ro
+```
+
+```yaml Kubernetes
+apiVersion: v1
+kind: Pod
+metadata:
+  name: system-monitor
+spec:
+  containers:
+  - name: monitor
+    image: myapp:latest
+    env:
+    - name: HOST_PROC
+      value: "/host/proc"
+    - name: HOST_SYS
+      value: "/host/sys"
+    - name: HOST_ETC
+      value: "/host/etc"
+    volumeMounts:
+    - name: proc
+      mountPath: /host/proc
+      readOnly: true
+    - name: sys
+      mountPath: /host/sys
+      readOnly: true
+    - name: etc
+      mountPath: /host/etc
+      readOnly: true
+  volumes:
+  - name: proc
+    hostPath:
+      path: /proc
+  - name: sys
+    hostPath:
+      path: /sys
+  - name: etc
+    hostPath:
+      path: /etc
+  hostNetwork: true
+  hostPID: true
+```
+</CodeGroup>
+
+## How Environment Variables Are Used
+
+Gopsutil's internal common package uses these environment variables to construct paths:
+
+```go
+// From internal/common/common.go
+func HostProc(combineWith ...string) string {
+    return GetEnv("HOST_PROC", "/proc", combineWith...)
+}
+
+func HostSys(combineWith ...string) string {
+    return GetEnv("HOST_SYS", "/sys", combineWith...)
+}
+
+func HostEtc(combineWith ...string) string {
+    return GetEnv("HOST_ETC", "/etc", combineWith...)
+}
+
+// GetEnv retrieves the environment variable key.
+// If it does not exist it returns the default.
+func GetEnv(key, dfault string, combineWith ...string) string {
+    value := os.Getenv(key)
+    if value == "" {
+        value = dfault
+    }
+    return combine(value, combineWith)
+}
+```
+
+<Note>
+The `combineWith` parameter allows paths to be constructed by joining the base directory with subdirectories, ensuring correct path separators across platforms.
+</Note>
+
+## Configuration Priority
+
+When resolving paths, gopsutil follows this priority order:
+
+<Steps>
+  <Step title="Context Values (Highest Priority)">
+    Values set programmatically via `context.Context` override everything else.
+
+    ```go
+    ctx := context.WithValue(context.Background(), 
+        common.EnvKey, 
+        common.EnvMap{common.HostProcEnvKey: "/custom/proc"},
+    )
+    // Uses /custom/proc regardless of environment variables
+    ```
+  </Step>
+
+  <Step title="Environment Variables">
+    If no context value is set, gopsutil checks for environment variables.
+
+    ```bash
+    export HOST_PROC=/container/proc
+    # Your program uses /container/proc
+    ```
+  </Step>
+
+  <Step title="Default Values (Lowest Priority)">
+    If neither context nor environment variables are set, platform defaults are used.
+
+    ```go
+    // Uses /proc on Linux by default
+    v, _ := mem.VirtualMemory()
+    ```
+  </Step>
+</Steps>
+
+## Common Use Cases
+
+### Docker Container Monitoring Host
+
+Monitor the host system from inside a Docker container:
+
+<CodeGroup>
+```dockerfile Dockerfile
+FROM golang:1.21-alpine
+
+WORKDIR /app
+COPY . .
+RUN go build -o host-monitor .
+
+# Configure environment for host monitoring
+ENV HOST_PROC=/host/proc \
+    HOST_SYS=/host/sys \
+    HOST_ETC=/host/etc \
+    HOST_DEV=/host/dev
+
+CMD ["./host-monitor"]
+```
+
+```bash Run Container
+docker run -d \
+  --name host-monitor \
+  -v /proc:/host/proc:ro \
+  -v /sys:/host/sys:ro \
+  -v /etc:/host/etc:ro \
+  -v /dev:/host/dev:ro \
+  host-monitor:latest
+```
+
+```go Application Code
+package main
+
+import (
+    "fmt"
+    "time"
+
+    "github.com/shirou/gopsutil/v4/cpu"
+    "github.com/shirou/gopsutil/v4/mem"
+)
+
+// No special code needed - environment variables are automatically picked up
+func main() {
+    for {
+        // Reads from HOST_PROC environment variable automatically
+        cpuPercent, _ := cpu.Percent(time.Second, false)
+        fmt.Printf("Host CPU: %.2f%%\n", cpuPercent[0])
+
+        memInfo, _ := mem.VirtualMemory()
+        fmt.Printf("Host Memory: %.2f%%\n", memInfo.UsedPercent)
+
+        time.Sleep(10 * time.Second)
+    }
+}
+```
+</CodeGroup>
+
+### Testing with Mock Filesystem
+
+Use environment variables to point to test fixtures:
+
+```go
+package mypackage_test
+
+import (
+    "os"
+    "testing"
+
+    "github.com/shirou/gopsutil/v4/host"
+)
+
+func TestHostInfo(t *testing.T) {
+    // Set environment variables to test fixtures
+    os.Setenv("HOST_PROC", "testdata/proc")
+    os.Setenv("HOST_SYS", "testdata/sys")
+    os.Setenv("HOST_ETC", "testdata/etc")
+    defer func() {
+        os.Unsetenv("HOST_PROC")
+        os.Unsetenv("HOST_SYS")
+        os.Unsetenv("HOST_ETC")
+    }()
+
+    info, err := host.Info()
+    if err != nil {
+        t.Fatalf("Failed to get host info: %v", err)
+    }
+
+    // Test against known fixture values
+    if info.Platform != "ubuntu" {
+        t.Errorf("Expected ubuntu, got %s", info.Platform)
+    }
+}
+```
+
+### Kubernetes DaemonSet
+
+Deploy as a DaemonSet to monitor all nodes:
+
+```yaml
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-monitor
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: node-monitor
+  template:
+    metadata:
+      labels:
+        app: node-monitor
+    spec:
+      hostNetwork: true
+      hostPID: true
+      containers:
+      - name: monitor
+        image: myregistry/node-monitor:latest
+        env:
+        - name: HOST_PROC
+          value: "/host/proc"
+        - name: HOST_SYS
+          value: "/host/sys"
+        - name: HOST_ETC
+          value: "/host/etc"
+        - name: HOST_VAR
+          value: "/host/var"
+        - name: HOST_RUN
+          value: "/host/run"
+        - name: HOST_DEV
+          value: "/host/dev"
+        - name: HOST_ROOT
+          value: "/host"
+        volumeMounts:
+        - name: proc
+          mountPath: /host/proc
+          readOnly: true
+        - name: sys
+          mountPath: /host/sys
+          readOnly: true
+        - name: etc
+          mountPath: /host/etc
+          readOnly: true
+        - name: var
+          mountPath: /host/var
+          readOnly: true
+        - name: run
+          mountPath: /host/run
+          readOnly: true
+        - name: dev
+          mountPath: /host/dev
+          readOnly: true
+        - name: root
+          mountPath: /host
+          readOnly: true
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "100m"
+          limits:
+            memory: "128Mi"
+            cpu: "200m"
+      volumes:
+      - name: proc
+        hostPath:
+          path: /proc
+      - name: sys
+        hostPath:
+          path: /sys
+      - name: etc
+        hostPath:
+          path: /etc
+      - name: var
+        hostPath:
+          path: /var
+      - name: run
+        hostPath:
+          path: /run
+      - name: dev
+        hostPath:
+          path: /dev
+      - name: root
+        hostPath:
+          path: /
+```
+
+### Systemd Service
+
+Create a systemd service with custom paths:
+
+```ini
+[Unit]
+Description=System Monitor
+After=network.target
+
+[Service]
+Type=simple
+User=monitor
+Group=monitor
+WorkingDirectory=/opt/monitor
+Environment="HOST_PROC=/custom/proc"
+Environment="HOST_SYS=/custom/sys"
+ExecStart=/opt/monitor/bin/monitor
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+## Implementation Details
+
+The environment variable implementation in gopsutil:
+
+<Accordion title="Source Code: common.go:344-443">
+```go
+// GetEnvWithContext retrieves the environment variable key.
+// If it does not exist it returns the default.
+// The context may optionally contain a map superseding os.Getenv.
+func GetEnvWithContext(ctx context.Context, key, dfault string, combineWith ...string) string {
+    var value string
+    if env, ok := ctx.Value(common.EnvKey).(common.EnvMap); ok {
+        value = env[common.EnvKeyType(key)]
+    }
+    if value == "" {
+        value = os.Getenv(key)
+    }
+    if value == "" {
+        value = dfault
+    }
+
+    return combine(value, combineWith)
+}
+
+// GetEnv retrieves the environment variable key.
+// If it does not exist it returns the default.
+func GetEnv(key, dfault string, combineWith ...string) string {
+    value := os.Getenv(key)
+    if value == "" {
+        value = dfault
+    }
+
+    return combine(value, combineWith)
+}
+
+func combine(value string, combineWith []string) string {
+    switch len(combineWith) {
+    case 0:
+        return value
+    case 1:
+        return filepath.Join(value, combineWith[0])
+    default:
+        all := make([]string, len(combineWith)+1)
+        all[0] = value
+        copy(all[1:], combineWith)
+        return filepath.Join(all...)
+    }
+}
+
+func HostProc(combineWith ...string) string {
+    return GetEnv("HOST_PROC", "/proc", combineWith...)
+}
+
+func HostSys(combineWith ...string) string {
+    return GetEnv("HOST_SYS", "/sys", combineWith...)
+}
+
+func HostEtc(combineWith ...string) string {
+    return GetEnv("HOST_ETC", "/etc", combineWith...)
+}
+
+func HostVar(combineWith ...string) string {
+    return GetEnv("HOST_VAR", "/var", combineWith...)
+}
+
+func HostRun(combineWith ...string) string {
+    return GetEnv("HOST_RUN", "/run", combineWith...)
+}
+
+func HostDev(combineWith ...string) string {
+    return GetEnv("HOST_DEV", "/dev", combineWith...)
+}
+
+func HostRoot(combineWith ...string) string {
+    return GetEnv("HOST_ROOT", "/", combineWith...)
+}
+```
+</Accordion>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use Read-Only Mounts" icon="lock">
+    When mounting host directories into containers, always use `:ro` (read-only) to prevent accidental modifications.
+  </Card>
+  <Card title="Document Requirements" icon="book">
+    Clearly document which environment variables your application expects and why they're needed.
+  </Card>
+  <Card title="Provide Defaults" icon="sliders">
+    Design your application to work with default values when environment variables aren't set.
+  </Card>
+  <Card title="Test Both Ways" icon="flask">
+    Test your application with both environment variables and default paths to ensure compatibility.
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Environment variables not working">
+    Make sure:
+    - Variables are exported in the shell: `export HOST_PROC=/host/proc`
+    - Variables are set before the application starts
+    - Variable names match exactly (case-sensitive)
+    - You're not using context-based configuration which takes precedence
+
+    Debug by printing the resolved paths:
+    ```go
+    import "github.com/shirou/gopsutil/v4/internal/common"
+    fmt.Println("PROC:", common.HostProc())
+    fmt.Println("SYS:", common.HostSys())
+    ```
+  </Accordion>
+
+  <Accordion title="Permission denied errors in containers">
+    Ensure host directories are properly mounted:
+    ```bash
+    docker run -v /proc:/host/proc:ro -v /sys:/host/sys:ro ...
+    ```
+
+    For Kubernetes, verify hostPath volumes are configured:
+    ```yaml
+    volumes:
+    - name: proc
+      hostPath:
+        path: /proc
+    ```
+  </Accordion>
+
+  <Accordion title="Wrong values returned">
+    Check priority order:
+    1. Context values override everything
+    2. Environment variables are checked next
+    3. Defaults are used last
+
+    If using context, environment variables are ignored:
+    ```go
+    // This ignores HOST_PROC environment variable
+    ctx := context.WithValue(context.Background(),
+        common.EnvKey,
+        common.EnvMap{common.HostProcEnvKey: "/override/proc"},
+    )
+    ```
+  </Accordion>
+
+  <Accordion title="Paths not joining correctly">
+    Let gopsutil handle path construction:
+    ```go
+    // Don't do this:
+    // path := os.Getenv("HOST_PROC") + "/meminfo"
+
+    // Do this:
+    path := common.HostProc("meminfo")
+    // Result: /proc/meminfo or $HOST_PROC/meminfo
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Context Usage" icon="sitemap" href="/concepts/context-usage">
+    Learn programmatic configuration with contexts
+  </Card>
+  <Card title="Caching" icon="database" href="/concepts/caching">
+    Optimize performance with caching
+  </Card>
+  <Card title="Docker Examples" icon="docker" href="/examples/docker">
+    See complete Docker integration examples
+  </Card>
+  <Card title="Architecture" icon="sitemap" href="/concepts/architecture">
+    Understand gopsutil's design principles
+  </Card>
+</CardGroup>

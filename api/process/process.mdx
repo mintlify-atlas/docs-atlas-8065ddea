@@ -1,0 +1,412 @@
+---
+title: NewProcess() & Pids()
+description: Create Process instances and list running processes
+---
+
+The `NewProcess()` function creates a new Process instance for a given PID, while `Pids()` returns a list of all running process IDs.
+
+## NewProcess
+
+### Function Signature
+
+```go
+func NewProcess(pid int32) (*Process, error)
+func NewProcessWithContext(ctx context.Context, pid int32) (*Process, error)
+```
+
+Creates a new Process instance for the specified process ID. This function only stores the PID and verifies the process exists - it does not fetch detailed information until you call other methods.
+
+### Parameters
+
+<ParamField path="pid" type="int32" required>
+  The process ID to create a Process instance for
+</ParamField>
+
+### Return Value
+
+<ResponseField name="*Process" type="*Process">
+  Pointer to a Process struct
+</ResponseField>
+
+<ResponseField name="error" type="error">
+  Returns `ErrorProcessNotRunning` if the process does not exist
+</ResponseField>
+
+### Usage Examples
+
+#### Basic Usage
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func main() {
+    // Create a Process instance for PID 1 (usually init/systemd)
+    p, err := process.NewProcess(1)
+    if err != nil {
+        panic(err)
+    }
+    
+    name, _ := p.Name()
+    fmt.Printf("Process 1: %s\n", name)
+}
+```
+
+#### Error Handling
+
+```go
+package main
+
+import (
+    "errors"
+    "fmt"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func main() {
+    p, err := process.NewProcess(99999)
+    if errors.Is(err, process.ErrorProcessNotRunning) {
+        fmt.Println("Process does not exist")
+        return
+    }
+    if err != nil {
+        fmt.Printf("Error: %v\n", err)
+        return
+    }
+    
+    fmt.Printf("Process found: %d\n", p.Pid)
+}
+```
+
+#### With Context
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func main() {
+    ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+    defer cancel()
+    
+    p, err := process.NewProcessWithContext(ctx, 1234)
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Created Process instance for PID %d\n", p.Pid)
+}
+```
+
+## Pids
+
+### Function Signature
+
+```go
+func Pids() ([]int32, error)
+func PidsWithContext(ctx context.Context) ([]int32, error)
+```
+
+Returns a sorted slice of all currently running process IDs.
+
+### Return Value
+
+<ResponseField name="[]int32" type="[]int32">
+  Sorted slice of process IDs
+</ResponseField>
+
+<ResponseField name="error" type="error">
+  Error if unable to retrieve process list
+</ResponseField>
+
+### Usage Examples
+
+#### List All Processes
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func main() {
+    pids, err := process.Pids()
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Total running processes: %d\n", len(pids))
+    fmt.Printf("First 10 PIDs: %v\n", pids[:10])
+}
+```
+
+#### Iterate Over All Processes
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func main() {
+    pids, err := process.Pids()
+    if err != nil {
+        panic(err)
+    }
+    
+    for _, pid := range pids {
+        p, err := process.NewProcess(pid)
+        if err != nil {
+            continue // Process may have terminated
+        }
+        
+        name, err := p.Name()
+        if err != nil {
+            continue
+        }
+        
+        fmt.Printf("PID %d: %s\n", pid, name)
+    }
+}
+```
+
+#### Filter Processes
+
+```go
+package main
+
+import (
+    "fmt"
+    "strings"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func findProcessesByName(searchName string) []*process.Process {
+    var matches []*process.Process
+    
+    pids, err := process.Pids()
+    if err != nil {
+        return matches
+    }
+    
+    for _, pid := range pids {
+        p, err := process.NewProcess(pid)
+        if err != nil {
+            continue
+        }
+        
+        name, err := p.Name()
+        if err != nil {
+            continue
+        }
+        
+        if strings.Contains(strings.ToLower(name), strings.ToLower(searchName)) {
+            matches = append(matches, p)
+        }
+    }
+    
+    return matches
+}
+
+func main() {
+    matches := findProcessesByName("python")
+    fmt.Printf("Found %d Python processes\n", len(matches))
+    
+    for _, p := range matches {
+        name, _ := p.Name()
+        cmdline, _ := p.Cmdline()
+        fmt.Printf("PID %d: %s\n  %s\n", p.Pid, name, cmdline)
+    }
+}
+```
+
+## Processes
+
+### Function Signature
+
+```go
+func Processes() ([]*Process, error)
+func ProcessesWithContext(ctx context.Context) ([]*Process, error)
+```
+
+Returns a slice of Process instances for all currently running processes. This is a convenience function equivalent to calling `Pids()` followed by `NewProcess()` for each PID.
+
+### Usage Example
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func main() {
+    processes, err := process.Processes()
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Total processes: %d\n\n", len(processes))
+    
+    // Print first 5 processes
+    for i, p := range processes {
+        if i >= 5 {
+            break
+        }
+        
+        name, _ := p.Name()
+        fmt.Printf("PID %d: %s\n", p.Pid, name)
+    }
+}
+```
+
+## PidExists
+
+### Function Signature
+
+```go
+func PidExists(pid int32) (bool, error)
+func PidExistsWithContext(ctx context.Context, pid int32) (bool, error)
+```
+
+Checks if a process with the given PID exists without creating a Process instance.
+
+### Usage Example
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func main() {
+    exists, err := process.PidExists(1)
+    if err != nil {
+        panic(err)
+    }
+    
+    if exists {
+        fmt.Println("Init process is running")
+    } else {
+        fmt.Println("Init process not found")
+    }
+}
+```
+
+## Process Monitoring Example
+
+```go
+package main
+
+import (
+    "fmt"
+    "time"
+    "github.com/shirou/gopsutil/v4/process"
+)
+
+func monitorProcess(pid int32) {
+    p, err := process.NewProcess(pid)
+    if err != nil {
+        fmt.Printf("Process %d not found\n", pid)
+        return
+    }
+    
+    name, _ := p.Name()
+    fmt.Printf("Monitoring %s (PID %d)\n", name, pid)
+    
+    ticker := time.NewTicker(5 * time.Second)
+    defer ticker.Stop()
+    
+    for range ticker.C {
+        // Check if process still exists
+        running, err := p.IsRunning()
+        if err != nil || !running {
+            fmt.Printf("Process %d has terminated\n", pid)
+            return
+        }
+        
+        // Get current stats
+        cpuPercent, _ := p.CPUPercent()
+        memInfo, _ := p.MemoryInfo()
+        
+        fmt.Printf("[%s] CPU: %.2f%% | Memory: %d MB\n",
+            time.Now().Format("15:04:05"),
+            cpuPercent,
+            memInfo.RSS/1024/1024)
+    }
+}
+
+func main() {
+    monitorProcess(1234)
+}
+```
+
+## Platform Implementation
+
+<Tabs>
+  <Tab title="Linux">
+    Reads from `/proc` filesystem. Lists PIDs from `/proc` directory entries.
+  </Tab>
+  <Tab title="macOS">
+    Uses `sysctl` with `kern.proc.all` to get process list.
+  </Tab>
+  <Tab title="Windows">
+    Uses Windows API `EnumProcesses()` or WMI queries.
+  </Tab>
+  <Tab title="BSD">
+    Uses `sysctl` with `kern.proc.all`.
+  </Tab>
+</Tabs>
+
+## Error Handling
+
+<Warning>
+Processes can terminate between calling `Pids()` and `NewProcess()`. Always check for `ErrorProcessNotRunning` and handle gracefully.
+</Warning>
+
+```go
+for _, pid := range pids {
+    p, err := process.NewProcess(pid)
+    if errors.Is(err, process.ErrorProcessNotRunning) {
+        continue // Process terminated, skip it
+    }
+    if err != nil {
+        // Handle other errors
+        continue
+    }
+    // Use process p
+}
+```
+
+## Related Functions
+
+<CardGroup cols={2}>
+  <Card title="Process Info" href="/api/process/info" icon="circle-info">
+    Get detailed process information
+  </Card>
+  <Card title="Memory Info" href="/api/process/memory" icon="memory">
+    Monitor memory usage
+  </Card>
+  <Card title="CPU Usage" href="/api/process/cpu" icon="microchip">
+    Monitor CPU usage
+  </Card>
+  <Card title="Overview" href="/api/process/overview" icon="book">
+    Back to process package overview
+  </Card>
+</CardGroup>

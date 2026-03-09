@@ -1,0 +1,121 @@
+---
+title: Host Package Overview
+description: System host information retrieval package
+---
+
+The `host` package provides functions to retrieve system-level host information including hostname, uptime, boot time, platform details, and currently logged-in users.
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="System Information" icon="server">
+    Retrieve comprehensive host information including OS, platform, kernel version, and virtualization details
+  </Card>
+  <Card title="Boot Time & Uptime" icon="clock">
+    Get system boot time and uptime with optional caching
+  </Card>
+  <Card title="User Sessions" icon="users">
+    Query currently logged-in users and their session information
+  </Card>
+  <Card title="Platform Detection" icon="fingerprint">
+    Detect OS platform, family, and version information
+  </Card>
+</CardGroup>
+
+## Core Types
+
+### InfoStat
+
+The primary struct containing comprehensive host information:
+
+```go
+type InfoStat struct {
+    Hostname             string `json:"hostname"`
+    Uptime               uint64 `json:"uptime"`
+    BootTime             uint64 `json:"bootTime"`
+    Procs                uint64 `json:"procs"`           // number of processes
+    OS                   string `json:"os"`              // ex: freebsd, linux
+    Platform             string `json:"platform"`        // ex: ubuntu, linuxmint
+    PlatformFamily       string `json:"platformFamily"`  // ex: debian, rhel
+    PlatformVersion      string `json:"platformVersion"` // version of the complete OS
+    KernelVersion        string `json:"kernelVersion"`   // version of the OS kernel
+    KernelArch           string `json:"kernelArch"`      // native cpu architecture
+    VirtualizationSystem string `json:"virtualizationSystem"`
+    VirtualizationRole   string `json:"virtualizationRole"` // guest or host
+    HostID               string `json:"hostId"`             // ex: uuid
+}
+```
+
+### UserStat
+
+Represents a logged-in user session:
+
+```go
+type UserStat struct {
+    User     string `json:"user"`
+    Terminal string `json:"terminal"`
+    Host     string `json:"host"`
+    Started  int    `json:"started"`
+}
+```
+
+## Main Functions
+
+<CardGroup cols={2}>
+  <Card title="Info()" href="/api/host/info" icon="circle-info">
+    Get comprehensive host information
+  </Card>
+  <Card title="BootTime()" href="/api/host/boot-time" icon="power-off">
+    Get system boot time in seconds since epoch
+  </Card>
+  <Card title="Users()" href="/api/host/users" icon="user">
+    Get list of currently logged-in users
+  </Card>
+  <Card title="PlatformInformation()" icon="desktop">
+    Get platform, family, and version information
+  </Card>
+</CardGroup>
+
+## Quick Start
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/host"
+)
+
+func main() {
+    // Get host information
+    info, err := host.Info()
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Hostname: %s\n", info.Hostname)
+    fmt.Printf("OS: %s\n", info.OS)
+    fmt.Printf("Platform: %s\n", info.Platform)
+    fmt.Printf("Uptime: %d seconds\n", info.Uptime)
+}
+```
+
+## Context Support
+
+All functions have context-aware variants with the `WithContext` suffix, allowing for cancellation and timeout control:
+
+- `InfoWithContext(ctx context.Context)`
+- `BootTimeWithContext(ctx context.Context)`
+- `UsersWithContext(ctx context.Context)`
+- `PlatformInformationWithContext(ctx context.Context)`
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Host Info" href="/api/host/info" icon="server">
+    Learn about retrieving detailed host information
+  </Card>
+  <Card title="Boot Time" href="/api/host/boot-time" icon="clock">
+    Understand boot time and uptime retrieval
+  </Card>
+</CardGroup>

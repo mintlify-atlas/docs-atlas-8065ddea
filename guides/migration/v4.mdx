@@ -1,0 +1,228 @@
+---
+title: v4 Migration Guide
+description: Complete guide to migrating your gopsutil code to v4
+---
+
+## Overview
+
+gopsutil v4 introduces several breaking changes and new features designed to improve platform compatibility, type safety, and extensibility. This guide provides a comprehensive overview of what's changed and how to update your code.
+
+<Warning>
+v4 contains breaking changes that will require code modifications. Please review this guide carefully before upgrading.
+</Warning>
+
+## What's New in v4
+
+### Ex Structs for Platform-Specific Information
+
+v4 introduces a new pattern for accessing platform-specific information through `Ex` structs. This allows you to access unique platform features while maintaining cross-platform compatibility in the core API.
+
+<Card title="Ex Structs Documentation" icon="code" href="/platforms/platform-specific">
+  Learn how to use Ex structs to access platform-specific metrics
+</Card>
+
+### Improved Type Safety
+
+Several functions now use more appropriate types:
+- `process.Uids()` and `process.Gids()` now return `[]uint32` instead of `[]int32`
+- Better alignment with OS-level type definitions
+
+### Sensors Package
+
+Temperature-related functionality has been moved from the `host` package to a dedicated `sensors` package for better organization.
+
+## Breaking Changes
+
+<Warning>
+**Import Path Changes**: All imports must be updated from `v3` to `v4`
+</Warning>
+
+### Import Path Update
+
+**Before (v3):**
+```go
+import (
+    "github.com/shirou/gopsutil/v3/cpu"
+    "github.com/shirou/gopsutil/v3/mem"
+    "github.com/shirou/gopsutil/v3/host"
+)
+```
+
+**After (v4):**
+```go
+import (
+    "github.com/shirou/gopsutil/v4/cpu"
+    "github.com/shirou/gopsutil/v4/mem"
+    "github.com/shirou/gopsutil/v4/sensors"
+)
+```
+
+### Temperature Functions Moved
+
+<Warning>
+**Breaking**: Temperature functions have moved from `host` to `sensors` package
+</Warning>
+
+**Before (v3):**
+```go
+import "github.com/shirou/gopsutil/v3/host"
+
+temps, err := host.SensorsTemperatures()
+```
+
+**After (v4):**
+```go
+import "github.com/shirou/gopsutil/v4/sensors"
+
+temps, err := sensors.Temperatures()
+```
+
+### Process UID/GID Type Changes
+
+<Warning>
+**Breaking**: `Uids()` and `Gids()` now return `[]uint32` instead of `[]int32`
+</Warning>
+
+**Before (v3):**
+```go
+proc, _ := process.NewProcess(pid)
+uids, _ := proc.Uids() // Returns []int32
+```
+
+**After (v4):**
+```go
+proc, _ := process.NewProcess(pid)
+uids, _ := proc.Uids() // Returns []uint32
+```
+
+If you were using these values in comparisons or assignments, update your type declarations:
+
+```go
+// Update variable types
+var uid uint32 = uids[0]  // Changed from int32
+```
+
+## New Features
+
+### Platform-Specific Ex Structs
+
+v4 introduces `Ex` structs to provide platform-specific information without breaking cross-platform compatibility. These are available in the `mem` and `sensors` packages.
+
+#### Linux Example
+
+```go
+import "github.com/shirou/gopsutil/v4/mem"
+
+ex := mem.NewExLinux()
+v, err := ex.VirtualMemory()
+if err != nil {
+    panic(err)
+}
+
+// Access Linux-specific fields
+fmt.Println(v.ActiveFile)
+fmt.Println(v.InactiveFile)
+fmt.Println(v.ActiveAnon)
+fmt.Println(v.Unevictable)
+```
+
+#### Windows Example
+
+```go
+import "github.com/shirou/gopsutil/v4/mem"
+
+ex := mem.NewExWindows()
+v, err := ex.VirtualMemory()
+if err != nil {
+    panic(err)
+}
+
+// Access Windows-specific fields
+fmt.Println(v.VirtualAvail)
+fmt.Println(v.VirtualTotal)
+fmt.Println(v.CommitLimit)
+fmt.Println(v.CommitTotal)
+```
+
+### Benefits of Ex Structs
+
+1. **Platform-Specific Access**: Get detailed metrics unique to each operating system
+2. **Type Safety**: Platform-specific fields are properly typed
+3. **Backward Compatibility**: Core API remains cross-platform while Ex provides extensions
+4. **Clear Intent**: Using Ex makes it explicit that code is platform-specific
+
+## Minimum Go Version
+
+gopsutil v4 requires **Go 1.18 or higher**. This allows the use of generics and other modern Go features.
+
+<Note>
+Ensure your project is using Go 1.18+ before upgrading to v4
+</Note>
+
+## Migration Checklist
+
+<Steps>
+  <Step title="Update Go version">
+    Ensure you're using Go 1.18 or higher:
+    ```bash
+    go version
+    ```
+  </Step>
+  
+  <Step title="Update import paths">
+    Replace all `v3` imports with `v4`:
+    ```bash
+    find . -name '*.go' -exec sed -i 's|github.com/shirou/gopsutil/v3|github.com/shirou/gopsutil/v4|g' {} +
+    ```
+  </Step>
+  
+  <Step title="Update temperature code">
+    Move `host.SensorsTemperatures()` calls to `sensors.Temperatures()`
+  </Step>
+  
+  <Step title="Fix UID/GID types">
+    Update any code using `process.Uids()` or `process.Gids()` to handle `[]uint32`
+  </Step>
+  
+  <Step title="Update dependencies">
+    ```bash
+    go get -u github.com/shirou/gopsutil/v4
+    go mod tidy
+    ```
+  </Step>
+  
+  <Step title="Test thoroughly">
+    Run your test suite to catch any remaining issues:
+    ```bash
+    go test ./...
+    ```
+  </Step>
+</Steps>
+
+## Additional Resources
+
+<CardGroup cols={2}>
+  <Card title="v3 to v4 Migration" icon="arrow-right" href="/guides/migration/v3-to-v4">
+    Step-by-step migration instructions
+  </Card>
+  
+  <Card title="Platform-Specific Features" icon="server" href="/platforms/platform-specific">
+    Learn about Ex structs and platform features
+  </Card>
+  
+  <Card title="API Reference" icon="book" href="/api/overview">
+    Browse the complete v4 API documentation
+  </Card>
+  
+  <Card title="GitHub Release Notes" icon="github" href="https://github.com/shirou/gopsutil/releases/tag/v4.24.5">
+    View the official v4 release notes
+  </Card>
+</CardGroup>
+
+## Getting Help
+
+If you encounter issues during migration:
+
+- Check the [GitHub Issues](https://github.com/shirou/gopsutil/issues) for known problems
+- Review the [API Reference](/api/overview) for detailed function signatures
+- Ask questions in the [GitHub Discussions](https://github.com/shirou/gopsutil/discussions)

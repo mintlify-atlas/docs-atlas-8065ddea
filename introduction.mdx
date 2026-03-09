@@ -1,0 +1,155 @@
+---
+title: Introduction
+description: Cross-platform library to retrieve process and system utilization in Go
+---
+
+<img
+  className="block"
+  src="https://media.brand.dev/b603d867-8e1f-427b-ad3a-4aaa28b216c7.svg"
+  alt="gopsutil"
+/>
+
+## Welcome to gopsutil
+
+gopsutil is a Go port of [psutil](https://github.com/giampaolo/psutil), providing a cross-platform library to retrieve process and system utilization information including CPU, memory, disks, network, sensors, and processes.
+
+<CardGroup cols={2}>
+  <Card
+    title="Quick Start"
+    icon="rocket"
+    href="/quickstart"
+  >
+    Get started with gopsutil in minutes
+  </Card>
+  <Card
+    title="API Reference"
+    icon="code"
+    href="/api/overview"
+  >
+    Explore the complete API documentation
+  </Card>
+  <Card
+    title="Platform Support"
+    icon="server"
+    href="/platforms/overview"
+  >
+    View supported platforms and architectures
+  </Card>
+  <Card
+    title="Examples"
+    icon="book"
+    href="/guides/examples/basic-monitoring"
+  >
+    Learn with practical examples
+  </Card>
+</CardGroup>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Cross-Platform" icon="globe">
+    Works on Linux, Windows, macOS, FreeBSD, OpenBSD, and Solaris
+  </Card>
+  <Card title="Pure Go" icon="golang">
+    Implemented without cgo, porting C structs to Go
+  </Card>
+  <Card title="Rich Metrics" icon="chart-line">
+    CPU, memory, disk, network, process, and sensor information
+  </Card>
+  <Card title="Context Support" icon="code-branch">
+    Full context.Context support for cancellation and timeouts
+  </Card>
+</CardGroup>
+
+## Supported Platforms
+
+gopsutil supports a wide range of operating systems and architectures:
+
+- **Linux**: i386, amd64, arm, arm64
+- **Windows**: i386, amd64, arm, arm64
+- **macOS**: amd64 (Intel), arm64 (Apple Silicon)
+- **FreeBSD**: i386, amd64, arm, arm64
+- **OpenBSD**: i386, amd64, armv7, arm64, riscv64
+- **Solaris**: amd64 (SmartOS/Illumos)
+
+<Info>
+  Partial support is available for CPU on DragonFly BSD and host information on Linux RISC-V.
+</Info>
+
+## Why gopsutil?
+
+<AccordionGroup>
+  <Accordion title="No CGO Dependencies">
+    All functionality is implemented in pure Go without requiring cgo. This means easier cross-compilation and no C toolchain dependencies.
+  </Accordion>
+  
+  <Accordion title="Battle-Tested">
+    Based on the proven psutil library with over 11,000+ GitHub stars and used in production by thousands of applications.
+  </Accordion>
+  
+  <Accordion title="Actively Maintained">
+    Regular monthly releases with Calendar Versioning (CalVer) ensuring you always get the latest platform support and bug fixes.
+  </Accordion>
+  
+  <Accordion title="Comprehensive Coverage">
+    From basic CPU and memory stats to advanced features like Docker container monitoring and Windows services management.
+  </Accordion>
+</AccordionGroup>
+
+## Quick Example
+
+Here's a simple example to get you started:
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/mem"
+)
+
+func main() {
+    v, _ := mem.VirtualMemory()
+
+    // Almost every return value is a struct
+    fmt.Printf("Total: %v, Free:%v, UsedPercent:%f%%\n", 
+        v.Total, v.Free, v.UsedPercent)
+
+    // Convert to JSON. String() is also implemented
+    fmt.Println(v)
+}
+```
+
+Output:
+```
+Total: 3179569152, Free:284233728, UsedPercent:84.508194%
+{"total":3179569152,"available":492572672,"used":2895335424,"usedPercent":84.50819439828305,...}
+```
+
+## What's New in v4
+
+<Note>
+  gopsutil v4 introduces several improvements and breaking changes. See the [v4 migration guide](/guides/migration/v4) for details.
+</Note>
+
+Key improvements in v4:
+- Platform-specific extended information via `Ex` structs
+- Enhanced error handling and consistency
+- Improved context support across all packages
+- Better caching mechanisms for performance
+
+## Next Steps
+
+<Steps>
+  <Step title="Install gopsutil">
+    Follow the [installation guide](/installation) to add gopsutil to your project
+  </Step>
+  
+  <Step title="Try the quickstart">
+    Work through the [quickstart guide](/quickstart) to build your first monitoring application
+  </Step>
+  
+  <Step title="Explore the API">
+    Dive into the [API reference](/api/overview) to discover all available packages and functions
+  </Step>
+</Steps>

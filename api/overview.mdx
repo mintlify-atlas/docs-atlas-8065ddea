@@ -1,0 +1,82 @@
+---
+title: 'API Overview'
+description: 'Complete reference for gopsutil system monitoring library'
+---
+
+The gopsutil library provides cross-platform APIs for retrieving system information and statistics. This documentation covers all available packages and their functions.
+
+## Available Packages
+
+<CardGroup cols={2}>
+  <Card title="CPU" icon="microchip" href="/api/cpu/overview">
+    Retrieve CPU times, information, core counts, and utilization percentages
+  </Card>
+  
+  <Card title="Memory" icon="memory" href="/api/memory/overview">
+    Access system memory and swap statistics
+  </Card>
+  
+  <Card title="Disk" icon="hard-drive" href="/api/disk/overview">
+    Get disk usage, partitions, and I/O statistics
+  </Card>
+  
+  <Card title="Process" icon="diagram-project" href="/api/process/overview">
+    Monitor and manage system processes
+  </Card>
+  
+  <Card title="Network" icon="network-wired" href="/api/net/overview">
+    Retrieve network interface and connection information
+  </Card>
+  
+  <Card title="Host" icon="server" href="/api/host/overview">
+    Get host system information, uptime, and boot time
+  </Card>
+</CardGroup>
+
+## Key Features
+
+- **Cross-Platform**: Works on Linux, Windows, macOS, FreeBSD, OpenBSD, and more
+- **Context Support**: All functions have context-aware variants for cancellation and timeouts
+- **JSON Serialization**: All structs support JSON marshaling for easy integration
+- **Pure Go**: No CGO dependencies for most platforms
+
+## Installation
+
+```bash
+go get github.com/shirou/gopsutil/v4
+```
+
+## Basic Usage
+
+```go
+import (
+    "context"
+    "fmt"
+    "github.com/shirou/gopsutil/v4/cpu"
+    "github.com/shirou/gopsutil/v4/mem"
+)
+
+func main() {
+    // Get CPU usage percentage
+    percent, _ := cpu.Percent(0, false)
+    fmt.Printf("CPU Usage: %.2f%%\n", percent[0])
+    
+    // Get memory statistics
+    vmStat, _ := mem.VirtualMemory()
+    fmt.Printf("Memory Usage: %.2f%%\n", vmStat.UsedPercent)
+}
+```
+
+## Context Support
+
+All major functions support context for better control:
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+defer cancel()
+
+info, err := cpu.InfoWithContext(ctx)
+if err != nil {
+    // Handle timeout or cancellation
+}
+```

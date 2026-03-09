@@ -1,0 +1,184 @@
+---
+title: 'Container Operations'
+description: 'Functions for listing and querying Docker containers'
+icon: 'box'
+---
+
+## GetDockerStat
+
+Retrieves basic information about all Docker containers on the system.
+
+```go
+func GetDockerStat() ([]CgroupDockerStat, error)
+func GetDockerStatWithContext(ctx context.Context) ([]CgroupDockerStat, error)
+```
+
+### Returns
+
+Returns a slice of `CgroupDockerStat` structs containing:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `ContainerID` | `string` | Full Docker container ID (no truncation) |
+| `Name` | `string` | Container name (first name if multiple) |
+| `Image` | `string` | Docker image name |
+| `Status` | `string` | Container status (e.g., "Up 2 hours") |
+| `Running` | `bool` | Whether container is currently running |
+
+### Example
+
+```go
+import (
+    "fmt"
+    "log"
+    "github.com/shirou/gopsutil/v4/docker"
+)
+
+func main() {
+    containers, err := docker.GetDockerStat()
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    fmt.Printf("Found %d containers:\n", len(containers))
+    for _, c := range containers {
+        fmt.Printf("\n%s\n", c.Name)
+        fmt.Printf("  ID: %s\n", c.ContainerID[:12])
+        fmt.Printf("  Image: %s\n", c.Image)
+        fmt.Printf("  Status: %s\n", c.Status)
+        if c.Running {
+            fmt.Println("  State: RUNNING")
+        } else {
+            fmt.Println("  State: STOPPED")
+        }
+    }
+}
+```
+
+### Implementation Details
+
+This function executes:
+```bash
+docker ps -a --no-trunc --format "{{.ID}}|{{.Image}}|{{.Names}}|{{.Status}}"
+```
+
+<Info>
+  The `--no-trunc` flag ensures full container IDs are returned, which is necessary for cgroup filesystem operations.
+</Info>
+
+### Errors
+
+- Returns `ErrDockerNotAvailable` if Docker is not installed
+- Returns command execution errors if Docker daemon is not accessible
+
+---
+
+## GetDockerIDList
+
+Retrieves only the container IDs of running Docker containers.
+
+```go
+func GetDockerIDList() ([]string, error)
+func GetDockerIDListWithContext(ctx context.Context) ([]string, error)
+```
+
+### Returns
+
+Returns a slice of full container ID strings (not truncated).
+
+### Example
+
+```go
+import (
+    "fmt"
+    "log"
+    "github.com/shirou/gopsutil/v4/docker"
+)
+
+func main() {
+    ids, err := docker.GetDockerIDList()
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    fmt.Printf("Running containers: %d\n", len(ids))
+    for _, id := range ids {
+        fmt.Printf("  %s\n", id[:12]) // Display short ID
+    }
+}
+```
+
+### Implementation Details
+
+This function executes:
+```bash
+docker ps -q --no-trunc
+```
+
+<Note>
+  This function only returns **running** containers, unlike `GetDockerStat` which returns all containers (including stopped ones).
+</Note>
+
+### Use Cases
+
+<CardGroup cols={2}>
+  <Card title="Batch Monitoring" icon="chart-line">
+    Get IDs to iterate through and collect statistics for all running containers
+  </Card>
+  <Card title="Quick Count" icon="hashtag">
+    Efficiently count running containers without parsing full metadata
+  </Card>
+</CardGroup>
+
+### Errors
+
+- Returns `ErrDockerNotAvailable` if Docker is not installed
+- Returns command execution errors if Docker daemon is not accessible
+
+---
+
+## CgroupDockerStat Type
+
+The main data structure for container information.
+
+```go
+type CgroupDockerStat struct {
+    ContainerID string `json:"containerID"`
+    Name        string `json:"name"`
+    Image       string `json:"image"`
+    Status      string `json:"status"`
+    Running     bool   `json:"running"`
+}
+```
+
+### JSON Serialization
+
+The struct includes a `String()` method that returns JSON representation:
+
+```go
+container := containers[0]
+fmt.Println(container.String())
+// Output: {"containerID":"abc123...","name":"my-app","image":"nginx:latest","status":"Up 2 hours","running":true}
+```
+
+## Context Support
+
+<Info>
+  All functions have `WithContext` variants that accept `context.Context` for timeout and cancellation control.
+</Info>
+
+```go
+import (
+    "context"
+    "time"
+    "github.com/shirou/gopsutil/v4/docker"
+)
+
+ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+defer cancel()
+
+containers, err := docker.GetDockerStatWithContext(ctx)
+if err != nil {
+    // Handle timeout or cancellation
+}
+```

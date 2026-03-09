@@ -1,0 +1,342 @@
+---
+title: 'Load Package'
+description: 'System load average and process statistics'
+---
+
+The `load` package provides functions to retrieve system load averages and miscellaneous process statistics. These metrics are essential for monitoring system performance and resource utilization.
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Load Average" icon="chart-line" href="/api/load/avg">
+    Get 1, 5, and 15-minute load averages
+  </Card>
+  
+  <Card title="Process Stats" icon="microchip">
+    Monitor process counts and context switches
+  </Card>
+</CardGroup>
+
+## Main Functions
+
+### Avg
+
+Retrieves the system load averages for the past 1, 5, and 15 minutes.
+
+```go
+func Avg() (*AvgStat, error)
+func AvgWithContext(ctx context.Context) (*AvgStat, error)
+```
+
+**Returns:** `AvgStat` containing load averages
+
+### Misc
+
+Retrieves miscellaneous host-wide process statistics.
+
+```go
+func Misc() (*MiscStat, error)
+func MiscWithContext(ctx context.Context) (*MiscStat, error)
+```
+
+**Returns:** `MiscStat` containing process counts and context switches
+
+## Data Structures
+
+### AvgStat
+
+Contains system load averages.
+
+```go
+type AvgStat struct {
+    Load1  float64 // 1-minute load average
+    Load5  float64 // 5-minute load average
+    Load15 float64 // 15-minute load average
+}
+```
+
+<ResponseField name="Load1" type="float64">
+  Load average over the last 1 minute
+</ResponseField>
+
+<ResponseField name="Load5" type="float64">
+  Load average over the last 5 minutes
+</ResponseField>
+
+<ResponseField name="Load15" type="float64">
+  Load average over the last 15 minutes
+</ResponseField>
+
+### MiscStat
+
+Contains process-related statistics.
+
+```go
+type MiscStat struct {
+    ProcsTotal   int // Total number of processes
+    ProcsCreated int // Number of processes created since boot
+    ProcsRunning int // Number of running processes
+    ProcsBlocked int // Number of blocked processes
+    Ctxt         int // Number of context switches since boot
+}
+```
+
+<ResponseField name="ProcsTotal" type="int">
+  Total number of processes currently on the system
+</ResponseField>
+
+<ResponseField name="ProcsCreated" type="int">
+  Total number of processes created since system boot
+</ResponseField>
+
+<ResponseField name="ProcsRunning" type="int">
+  Number of processes currently in running state
+</ResponseField>
+
+<ResponseField name="ProcsBlocked" type="int">
+  Number of processes currently blocked waiting for I/O
+</ResponseField>
+
+<ResponseField name="Ctxt" type="int">
+  Total number of context switches since system boot
+</ResponseField>
+
+## Understanding Load Average
+
+Load average represents the average number of processes waiting to run or currently running on the CPU. It's a measure of system utilization:
+
+- **< 1.0** - System is underutilized
+- **≈ CPU cores** - System is fully utilized
+- **> CPU cores** - System is overloaded
+
+For example, on a 4-core system:
+- Load of 2.0 = 50% utilization
+- Load of 4.0 = 100% utilization
+- Load of 8.0 = System is overloaded (200%)
+
+## Usage Examples
+
+### Get Load Average
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/load"
+)
+
+func main() {
+    loadAvg, err := load.Avg()
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Load Averages:\n")
+    fmt.Printf("  1 min:  %.2f\n", loadAvg.Load1)
+    fmt.Printf("  5 min:  %.2f\n", loadAvg.Load5)
+    fmt.Printf("  15 min: %.2f\n", loadAvg.Load15)
+}
+```
+
+### Monitor System Load
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/cpu"
+    "github.com/shirou/gopsutil/v4/load"
+)
+
+func main() {
+    // Get number of CPU cores
+    cpuCount, _ := cpu.Counts(true)
+    
+    loadAvg, err := load.Avg()
+    if err != nil {
+        panic(err)
+    }
+    
+    // Calculate utilization percentage
+    util1 := (loadAvg.Load1 / float64(cpuCount)) * 100
+    util5 := (loadAvg.Load5 / float64(cpuCount)) * 100
+    util15 := (loadAvg.Load15 / float64(cpuCount)) * 100
+    
+    fmt.Printf("CPU Cores: %d\n", cpuCount)
+    fmt.Printf("Load Average & Utilization:\n")
+    fmt.Printf("  1 min:  %.2f (%.1f%%)\n", loadAvg.Load1, util1)
+    fmt.Printf("  5 min:  %.2f (%.1f%%)\n", loadAvg.Load5, util5)
+    fmt.Printf("  15 min: %.2f (%.1f%%)\n", loadAvg.Load15, util15)
+    
+    // Alert if system is overloaded
+    if loadAvg.Load1 > float64(cpuCount) {
+        fmt.Println("\n⚠️  WARNING: System is overloaded!")
+    }
+}
+```
+
+### Get Process Statistics
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/load"
+)
+
+func main() {
+    misc, err := load.Misc()
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Process Statistics:\n")
+    fmt.Printf("  Total Processes: %d\n", misc.ProcsTotal)
+    fmt.Printf("  Running: %d\n", misc.ProcsRunning)
+    fmt.Printf("  Blocked: %d\n", misc.ProcsBlocked)
+    fmt.Printf("  Created Since Boot: %d\n", misc.ProcsCreated)
+    fmt.Printf("  Context Switches: %d\n", misc.Ctxt)
+}
+```
+
+### Combined Monitoring
+
+```go
+package main
+
+import (
+    "fmt"
+    "time"
+    "github.com/shirou/gopsutil/v4/load"
+)
+
+func main() {
+    for {
+        loadAvg, err := load.Avg()
+        if err != nil {
+            fmt.Println("Error:", err)
+            continue
+        }
+        
+        misc, err := load.Misc()
+        if err != nil {
+            fmt.Println("Error:", err)
+            continue
+        }
+        
+        fmt.Printf("\n[%s]\n", time.Now().Format("15:04:05"))
+        fmt.Printf("Load: %.2f %.2f %.2f | ", 
+            loadAvg.Load1, loadAvg.Load5, loadAvg.Load15)
+        fmt.Printf("Procs: %d total, %d running, %d blocked\n",
+            misc.ProcsTotal, misc.ProcsRunning, misc.ProcsBlocked)
+        
+        time.Sleep(5 * time.Second)
+    }
+}
+```
+
+### Using Context
+
+```go
+package main
+
+import (
+    "context"
+    "fmt"
+    "time"
+    "github.com/shirou/gopsutil/v4/load"
+)
+
+func main() {
+    ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+    defer cancel()
+    
+    loadAvg, err := load.AvgWithContext(ctx)
+    if err != nil {
+        panic(err)
+    }
+    
+    misc, err := load.MiscWithContext(ctx)
+    if err != nil {
+        panic(err)
+    }
+    
+    fmt.Printf("Load: %.2f, Processes: %d\n", 
+        loadAvg.Load1, misc.ProcsTotal)
+}
+```
+
+## Platform Support
+
+The load package is supported on:
+- Linux
+- macOS (Darwin)
+- FreeBSD
+- OpenBSD
+- Solaris
+- AIX
+- Windows (limited support)
+
+### Platform-Specific Behavior
+
+#### Linux
+- Load averages read from `/proc/loadavg`
+- Process statistics from `/proc/stat`
+- All fields fully supported
+
+#### macOS/BSD
+- Load averages from `sysinfo` syscall
+- Some process statistics may have limited availability
+
+#### Windows
+- Limited support for load average calculation
+- May use alternative metrics
+
+## Data Sources
+
+### Linux
+- `/proc/loadavg` - Load average values
+- `/proc/stat` - Process and context switch statistics
+- `sysinfo()` syscall - Fallback method
+
+### Other Platforms
+- Platform-specific syscalls
+- Kernel statistics APIs
+
+## Common Use Cases
+
+- **Performance Monitoring** - Track system load trends
+- **Alerting** - Trigger alerts when load exceeds thresholds
+- **Capacity Planning** - Determine when to scale resources
+- **Process Monitoring** - Track process creation and execution
+- **Scheduling** - Optimize workload distribution
+- **Troubleshooting** - Identify performance bottlenecks
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Interpret load in context">
+    Always compare load average to the number of CPU cores. A load of 4.0 means different things on 2-core vs 8-core systems.
+  </Accordion>
+  
+  <Accordion title="Monitor trends">
+    Look at all three load averages (1, 5, 15 min) to understand load trends over time.
+  </Accordion>
+  
+  <Accordion title="Consider blocked processes">
+    High numbers of blocked processes may indicate I/O bottlenecks.
+  </Accordion>
+  
+  <Accordion title="Use context switches wisely">
+    Very high context switch rates can indicate thrashing or excessive multitasking.
+  </Accordion>
+</AccordionGroup>
+
+## See Also
+
+- [Load Average Details](/api/load/avg) - Detailed documentation for load averages
+- [CPU Package](/api/cpu/overview) - CPU utilization and statistics
+- [Process Package](/api/process/overview) - Individual process monitoring

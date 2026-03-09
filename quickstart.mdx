@@ -1,80 +1,265 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quick Start
+description: Get started with gopsutil in minutes
 ---
 
-## Get started in three steps
+Get up and running with gopsutil by building a simple system monitor.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+- Go 1.18 or later installed
+- Basic familiarity with Go
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+## Install gopsutil
+
+<Steps>
+  <Step title="Add gopsutil to your project">
+    ```bash
+    go get github.com/shirou/gopsutil/v4
+    ```
+  </Step>
+
+  <Step title="Create a new Go file">
+    Create a file named `monitor.go`:
+
+    ```go monitor.go
+    package main
+
+    import (
+        "fmt"
+        "github.com/shirou/gopsutil/v4/mem"
+    )
+
+    func main() {
+        v, _ := mem.VirtualMemory()
+
+        // Almost every return value is a struct
+        fmt.Printf("Total: %v, Free:%v, UsedPercent:%f%%\n", 
+            v.Total, v.Free, v.UsedPercent)
+
+        // Convert to JSON. String() is also implemented
+        fmt.Println(v)
+    }
+    ```
+
+    This example is from the [gopsutil README](https://github.com/shirou/gopsutil#usage).
+  </Step>
+
+  <Step title="Run your program">
+    ```bash
+    go run monitor.go
+    ```
+
+    You'll see output like:
+    ```
+    Total: 3179569152, Free:284233728, UsedPercent:84.508194%
+    {"total":3179569152,"available":492572672,"used":2895335424,"usedPercent":84.50819439828305,...}
+    ```
+  </Step>
+</Steps>
+
+## Monitor CPU Usage
+
+Track CPU information and usage percentages:
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/cpu"
+)
+
+func main() {
+    // Get CPU info
+    info, _ := cpu.Info()
+    fmt.Printf("CPU: %s\n", info[0].ModelName)
+    fmt.Printf("Cores: %d\n", info[0].Cores)
+
+    // Get CPU usage percentage
+    percent, _ := cpu.Percent(0, false)
+    fmt.Printf("CPU Usage: %.2f%%\n", percent[0])
+
+    // Get per-CPU usage
+    perCPU, _ := cpu.Percent(0, true)
+    for i, p := range perCPU {
+        fmt.Printf("CPU %d: %.2f%%\n", i, p)
+    }
+}
+```
+
+<Tip>
+  Use `cpu.Percent(0, false)` to get cached values for better performance. Non-zero intervals will block for that duration.
+</Tip>
+
+## Monitor Memory
+
+Monitor both virtual and swap memory:
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/mem"
+)
+
+func main() {
+    // Virtual memory
+    v, _ := mem.VirtualMemory()
+    fmt.Printf("Total: %v GB\n", v.Total/1024/1024/1024)
+    fmt.Printf("Used: %v GB\n", v.Used/1024/1024/1024)
+    fmt.Printf("Usage: %.2f%%\n", v.UsedPercent)
+
+    // Swap memory
+    s, _ := mem.SwapMemory()
+    fmt.Printf("Swap Total: %v GB\n", s.Total/1024/1024/1024)
+    fmt.Printf("Swap Used: %v GB\n", s.Used/1024/1024/1024)
+}
+```
+
+**Example output:**
+```
+Total: 16 GB
+Used: 12 GB
+Usage: 75.32%
+Swap Total: 8 GB
+Swap Used: 2 GB
+```
+
+## Monitor Disk Usage
+
+Check disk partitions and usage:
+
+```go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/disk"
+)
+
+func main() {
+    // Get all partitions
+    partitions, _ := disk.Partitions(false)
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
+    for _, partition := range partitions {
+        fmt.Printf("\nDisk: %s\n", partition.Device)
+        fmt.Printf("Mount: %s\n", partition.Mountpoint)
+        fmt.Printf("Type: %s\n", partition.Fstype)
+        
+        // Get usage stats
+        usage, _ := disk.Usage(partition.Mountpoint)
+        fmt.Printf("Total: %v GB\n", usage.Total/1024/1024/1024)
+        fmt.Printf("Used: %v GB (%.2f%%)\n", 
+            usage.Used/1024/1024/1024, usage.UsedPercent)
+        fmt.Printf("Free: %v GB\n", usage.Free/1024/1024/1024)
+    }
+}
+```
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  Pass the mountpoint (not device) to `disk.Usage()`. For example, use `"/"` instead of `"/dev/sda1"`.
 </Note>
+
+## Complete System Monitor
+
+Here's a complete example combining CPU, memory, and disk monitoring:
+
+```go monitor.go
+package main
+
+import (
+    "fmt"
+    "github.com/shirou/gopsutil/v4/cpu"
+    "github.com/shirou/gopsutil/v4/disk"
+    "github.com/shirou/gopsutil/v4/host"
+    "github.com/shirou/gopsutil/v4/mem"
+)
+
+func main() {
+    // Host info
+    hostInfo, _ := host.Info()
+    fmt.Printf("=== System: %s ===\n", hostInfo.Hostname)
+    fmt.Printf("OS: %s %s\n", hostInfo.Platform, hostInfo.PlatformVersion)
+    fmt.Printf("Uptime: %d seconds\n\n", hostInfo.Uptime)
+
+    // CPU
+    cpuPercent, _ := cpu.Percent(0, false)
+    fmt.Printf("=== CPU ===\n")
+    fmt.Printf("Usage: %.2f%%\n\n", cpuPercent[0])
+
+    // Memory
+    v, _ := mem.VirtualMemory()
+    fmt.Printf("=== Memory ===\n")
+    fmt.Printf("Total: %v GB\n", v.Total/1024/1024/1024)
+    fmt.Printf("Used: %v GB (%.2f%%)\n", 
+        v.Used/1024/1024/1024, v.UsedPercent)
+    fmt.Printf("Available: %v GB\n\n", v.Available/1024/1024/1024)
+
+    // Disk
+    usage, _ := disk.Usage("/")
+    fmt.Printf("=== Disk (/) ===\n")
+    fmt.Printf("Total: %v GB\n", usage.Total/1024/1024/1024)
+    fmt.Printf("Used: %v GB (%.2f%%)\n", 
+        usage.Used/1024/1024/1024, usage.UsedPercent)
+    fmt.Printf("Free: %v GB\n", usage.Free/1024/1024/1024)
+}
+```
+
+**Example output:**
+```
+=== System: my-computer ===
+OS: ubuntu 22.04
+Uptime: 123456 seconds
+
+=== CPU ===
+Usage: 23.50%
+
+=== Memory ===
+Total: 16 GB
+Used: 12 GB (75.00%)
+Available: 4 GB
+
+=== Disk (/) ===
+Total: 500 GB
+Used: 350 GB (70.00%)
+Free: 150 GB
+```
+
+## Error Handling
+
+Always handle errors in production code:
+
+```go
+package main
+
+import (
+    "fmt"
+    "log"
+    "github.com/shirou/gopsutil/v4/mem"
+)
+
+func main() {
+    v, err := mem.VirtualMemory()
+    if err != nil {
+        log.Fatalf("Failed to get memory info: %v", err)
+    }
+
+    fmt.Printf("Memory Usage: %.2f%%\n", v.UsedPercent)
+}
+```
+
+<Warning>
+  Some functions may return `ErrNotImplementedError` on platforms where the feature is not supported. Always check errors.
+</Warning>
+
+## Next Steps
+
+Now that you understand the basics, explore more features:
+
+- Learn about [CPU monitoring](/api/cpu/overview)
+- Discover [memory metrics](/api/mem/overview)
+- Explore [disk operations](/api/disk/overview)
+- Monitor [network statistics](/api/net/overview)
+- Track [processes](/api/process/overview)
