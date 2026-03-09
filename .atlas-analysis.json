@@ -1,0 +1,212 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "gopsutil",
+  "projectDescription": "Cross-platform library to retrieve process and system utilization (CPU, memory, disks, network, sensors) in Go",
+  "theme": "palm",
+  "primaryColor": "#74d7ed",
+  "lightColor": "#74d7ed",
+  "darkColor": "#38484e",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/architecture",
+              "concepts/context-usage",
+              "concepts/environment-variables",
+              "concepts/caching"
+            ]
+          },
+          {
+            "group": "Platform Support",
+            "pages": [
+              "platforms/overview",
+              "platforms/linux",
+              "platforms/windows",
+              "platforms/macos",
+              "platforms/bsd",
+              "platforms/platform-specific"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Packages",
+            "pages": [
+              "api/overview"
+            ]
+          },
+          {
+            "group": "CPU",
+            "pages": [
+              "api/cpu/overview",
+              "api/cpu/times",
+              "api/cpu/info",
+              "api/cpu/counts",
+              "api/cpu/percent"
+            ]
+          },
+          {
+            "group": "Memory",
+            "pages": [
+              "api/mem/overview",
+              "api/mem/virtual-memory",
+              "api/mem/swap-memory",
+              "api/mem/platform-specific"
+            ]
+          },
+          {
+            "group": "Disk",
+            "pages": [
+              "api/disk/overview",
+              "api/disk/usage",
+              "api/disk/partitions",
+              "api/disk/io-counters"
+            ]
+          },
+          {
+            "group": "Host",
+            "pages": [
+              "api/host/overview",
+              "api/host/info",
+              "api/host/boot-time",
+              "api/host/users"
+            ]
+          },
+          {
+            "group": "Process",
+            "pages": [
+              "api/process/overview",
+              "api/process/process",
+              "api/process/info",
+              "api/process/memory",
+              "api/process/cpu",
+              "api/process/io"
+            ]
+          },
+          {
+            "group": "Network",
+            "pages": [
+              "api/net/overview",
+              "api/net/io-counters",
+              "api/net/connections",
+              "api/net/interfaces",
+              "api/net/protocols"
+            ]
+          },
+          {
+            "group": "Load",
+            "pages": [
+              "api/load/overview",
+              "api/load/avg"
+            ]
+          },
+          {
+            "group": "Sensors",
+            "pages": [
+              "api/sensors/overview",
+              "api/sensors/temperatures"
+            ]
+          },
+          {
+            "group": "Docker",
+            "pages": [
+              "api/docker/overview",
+              "api/docker/containers",
+              "api/docker/stats"
+            ]
+          },
+          {
+            "group": "Windows Services",
+            "pages": [
+              "api/winservices/overview"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Migration",
+            "pages": [
+              "guides/migration/v4",
+              "guides/migration/v3-to-v4"
+            ]
+          },
+          {
+            "group": "Advanced Usage",
+            "pages": [
+              "guides/advanced/cross-platform",
+              "guides/advanced/error-handling",
+              "guides/advanced/performance"
+            ]
+          },
+          {
+            "group": "Examples",
+            "pages": [
+              "guides/examples/basic-monitoring",
+              "guides/examples/process-monitoring",
+              "guides/examples/system-dashboard"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Cross-platform system and process information retrieval",
+    "CPU times, counts, and usage percentages",
+    "Virtual and swap memory statistics",
+    "Disk usage, partitions, and I/O counters",
+    "Host information including uptime, boot time, and platform details",
+    "Process management with detailed statistics",
+    "Network interface and connection information",
+    "Load average monitoring",
+    "Temperature sensors support",
+    "Docker container statistics (Linux)",
+    "Windows services management",
+    "Platform-specific extended information via Ex structs"
+  ],
+  "publicApiSurface": [
+    "cpu.Times()",
+    "cpu.Info()",
+    "cpu.Counts()",
+    "cpu.Percent()",
+    "mem.VirtualMemory()",
+    "mem.SwapMemory()",
+    "disk.Usage()",
+    "disk.Partitions()",
+    "disk.IOCounters()",
+    "host.Info()",
+    "host.BootTime()",
+    "host.Uptime()",
+    "host.Users()",
+    "process.NewProcess()",
+    "process.Pids()",
+    "process.Processes()",
+    "net.IOCounters()",
+    "net.Connections()",
+    "net.Interfaces()",
+    "net.ProtoCounters()",
+    "load.Avg()",
+    "sensors.TemperaturesWithContext()",
+    "docker.GetDockerIDList()",
+    "docker.CgroupCPU()",
+    "docker.CgroupMem()"
+  ]
+}
